@@ -2,16 +2,19 @@
 <html>
 <head>
   <meta charset="utf-8"><title>Lesson Helper</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     @media print {
       #lesson-form, button, .no-print { display: none !important; }
       body { font-size: 18px; }
     }
+    .err { background:#fde8e8; border:1px solid #e0a0a0; padding:10px; border-radius:6px; }
+    .wait { color:#777; }
   </style>
 </head>
 <body style="font-family:sans-serif;max-width:700px;margin:30px auto;padding:0 16px">
   <h2>Mother Tongue Lesson Helper</h2>
-    <p class="no-print"><a href="/history/">📚 Past lessons</a></p>
+  <p class="no-print"><a href="/history/">📚 Past lessons</a></p>
 
   <form method="post" id="lesson-form">
     {% csrf_token %}
@@ -28,50 +31,100 @@
     </p>
   </form>
 
-  <script>
-    // Show a waiting message and block double clicks while the server works
-    document.getElementById('lesson-form').addEventListener('submit', function () {
-      var btn = document.getElementById('go-btn');
-      btn.disabled = true;
-      btn.textContent = 'Please wait... ⏳ (this can take up to a minute)';
-    });
-    // If the user comes back with the Back button, reset the button
-    window.addEventListener('pageshow', function () {
-      var btn = document.getElementById('go-btn');
-      btn.disabled = false;
-      btn.textContent = 'Generate';
-    });
-  </script>
+  <div id="result" style="display:none">
+    <h3>Lesson</h3>
+    <p id="lesson"></p>
+    <h3>Questions</h3>
+    <div id="questions"></div>
+    <h3>Story</h3>
+    <p id="story"></p>
 
-  {% if error %}
-    <p style="background:#fde8e8;border:1px solid #e0a0a0;padding:10px;border-radius:6px">
-      {{ error }}
-    </p>
-  {% endif %}
-
-  {% if result %}
-    <div id="result-text">
-      <h3>Lesson</h3>
-      <p id="lesson">{{ result.simplified }}</p>
-      <h3>Questions</h3>
-      <ol id="questions">{% for q in result.questions %}<li>{{ q }}</li>{% endfor %}</ol>
-      <h3>Story</h3>
-      <p id="story">{{ result.story }}</p>
-    </div>
     <button onclick="speak('lesson')">🔊 Read lesson</button>
     <button onclick="speak('questions')">🔊 Read questions</button>
     <button onclick="speak('story')">🔊 Read story</button>
     <button onclick="speechSynthesis.cancel()">⏹ Stop</button>
     <button onclick="window.print()">🖨 Print</button>
-    <script>
-      function speak(id) {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(document.getElementById(id).innerText);
-        u.lang = "{{ result.speech_lang }}";
-        u.rate = 0.9;   // slightly slower, easier for children
-        speechSynthesis.speak(u);
+  </div>
+
+  <script>
+    const form = document.getElementById('lesson-form');
+    const btn = document.getElementById('go-btn');
+    let speechLang = 'en-IN';
+
+    function showWaiting(id) {
+      const el = document.getElementById(id);
+      el.className = 'wait';
+      el.textContent = '⏳ Preparing...';
+    }
+
+    async function loadPart(which, id) {
+      const el = document.getElementById(id);
+      const data = new FormData(form);      // includes the CSRF token
+      data.append('part', which);
+      try {
+        const resp = await fetch('/part/', { method: 'POST', body: data });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'failed');
+
+        speechLang = json.speech_lang;
+        el.className = '';
+        if (which === 'questions') {
+          el.innerHTML = '';
+          const ol = document.createElement('ol');
+          json.items.forEach(function (q) {
+            const li = document.createElement('li');
+            li.textContent = q;
+            ol.appendChild(li);
+          });
+          el.appendChild(ol);
+        } else {
+          el.textContent = json.items[0];
+        }
+      } catch (e) {
+        el.className = 'err';
+        el.textContent = 'Sorry, the AI service is busy. Please wait a minute and try again.';
       }
-    </script>
-  {% endif %}
+    }
+
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();                  // stay on the page
+      speechSynthesis.cancel();
+      btn.disabled = true;
+      btn.textContent = 'Working... ⏳';
+
+      document.getElementById('result').style.display = 'block';
+      showWaiting('lesson');
+      showWaiting('questions');
+      showWaiting('story');
+
+      // One after another: each section appears as soon as it is ready
+            await loadPart('lesson', 'lesson');
+      await loadPart('questions', 'questions');
+      await loadPart('story', 'story');
+
+      // Save only if all three parts worked (none shows the red error)
+      const failed = document.querySelector('#result .err');
+      if (!failed) {
+        const data = new FormData(form);   // text, language, grade, CSRF token
+        data.append('lesson', document.getElementById('lesson').innerText);
+        const qs = Array.from(document.querySelectorAll('#questions li'))
+                        .map(function (li) { return li.textContent; });
+        data.append('questions', qs.join('\n'));
+        data.append('story', document.getElementById('story').innerText);
+        try { await fetch('/save/', { method: 'POST', body: data }); } catch (e) {}
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Generate';
+    });
+
+    function speak(id) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(document.getElementById(id).innerText);
+      u.lang = speechLang;
+      u.rate = 0.9;   // slightly slower, easier for children
+      speechSynthesis.speak(u);
+    }
+  </script>
 </body>
 </html>

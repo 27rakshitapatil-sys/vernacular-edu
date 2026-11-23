@@ -61,3 +61,38 @@ def generate_translated(text, target, grade=2):
         "questions": translated[1:1 + len(questions)],
         "story": translated[-1],
     }
+
+# ---- Step 30: three small requests instead of one big one ----
+
+def simplify(text, grade=2):
+    raw = ask(
+        f"You are a primary-school teacher. Grade level: {grade}.\n"
+        f"Rewrite this lesson in very simple short sentences. "
+        f"Return ONLY the rewritten text, nothing else.\n\n{text}"
+    )
+    if raw is None:  # mock mode (no API key)
+        return text
+    return raw.strip()
+
+
+def make_questions(text, grade=2):
+    raw = ask(
+        f"You are a primary-school teacher. Grade level: {grade}.\n"
+        f"Write exactly 3 short questions to check understanding of this lesson. "
+        f"Return ONLY the 3 questions, one per line, no numbering.\n\n{text}"
+    )
+    if raw is None:
+        return MOCK["questions"]
+    lines = [re.sub(r"^[\s\-\*\d\.\)]+", "", l).strip() for l in raw.splitlines()]
+    return [l for l in lines if l][:3]
+
+
+def make_story(text, grade=2):
+    raw = ask(
+        f"You are a primary-school teacher. Grade level: {grade}.\n"
+        f"Write a simple story of 4-5 short sentences that teaches the same idea "
+        f"as this lesson. Return ONLY the story.\n\n{text}"
+    )
+    if raw is None:
+        return MOCK["story"]
+    return raw.strip()

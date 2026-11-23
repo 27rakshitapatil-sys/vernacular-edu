@@ -1,7 +1,9 @@
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, get_object_or_404
 from .languages import LANGUAGES
 from .services.translate import translate_many
-from .services.pedagogy import generate
+from .services.pedagogy import generate, simplify, make_questions, make_story
 from .models import Lesson
 
 
@@ -51,3 +53,42 @@ def index(request):
 def history(request):
     lessons = Lesson.objects.all()[:50]
     return render(request, "core/history.html", {"lessons": lessons})
+
+@require_POST
+def part(request):
+    """Return ONE part (lesson / questions / story), already translated."""
+    text = request.POST.get("text", "")
+    lang = request.POST.get("language", "kn")
+    grade = int(request.POST.get("grade", 2))
+    which = request.POST.get("part")
+
+    try:
+        if which == "lesson":
+            pieces = [simplify(text, grade)]
+        elif which == "questions":
+            pieces = make_questions(text, grade)
+        elif which == "story":
+            pieces = [make_story(text, grade)]
+        else:
+            return JsonResponse({"error": "bad part"}, status=400)
+
+        done = translate_many(pieces, lang)
+        return JsonResponse({"items": done, "speech_lang": LANGUAGES[lang][1]})
+    except Exception as e:
+        print(f"[error] {e}")
+        return JsonResponse({"error": "busy"}, status=503)
+
+@require_POST
+def save(request):
+    """Save a finished lesson (called by the page after all 3 parts arrive)."""
+    text = request.POST.get("text", "")
+    Lesson.objects.create(
+        title=text.strip()[:60],
+        language=request.POST.get("language", ""),
+        grade=request.POST.get("grade", "2"),
+        original_text=text,
+        simplified_text=request.POST.get("lesson", ""),
+        questions=request.POST.get("questions", ""),
+        story=request.POST.get("story", ""),
+    )
+    return JsonResponse({"ok": True})
