@@ -1,8 +1,10 @@
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
+from django.utils import timezone
+from django.db.models import Count, Avg
 from .languages import LANGUAGES
-from .services.translate import translate_many
+from .services.translate import translate_many, to_english
 from .services.pedagogy import generate, simplify, make_questions, make_story
 from .models import Lesson
 
@@ -54,9 +56,21 @@ def history(request):
     lessons = Lesson.objects.all()[:50]
     return render(request, "core/history.html", {"lessons": lessons})
 
+
+@require_POST
+def english(request):
+    """Translate the teacher's text to English if it is in another language."""
+    text = request.POST.get("text", "")
+    try:
+        return JsonResponse({"text": to_english(text)})
+    except Exception as e:
+        print(f"[error] {e}")
+        return JsonResponse({"error": "busy"}, status=503)
+
+
 @require_POST
 def part(request):
-    """Return ONE part (lesson / questions / story), already translated."""
+    """Return ONE part (lesson / questions / story): translated + the English original."""
     text = request.POST.get("text", "")
     lang = request.POST.get("language", "kn")
     grade = int(request.POST.get("grade", 2))
@@ -73,22 +87,110 @@ def part(request):
             return JsonResponse({"error": "bad part"}, status=400)
 
         done = translate_many(pieces, lang)
-        return JsonResponse({"items": done, "speech_lang": LANGUAGES[lang][1]})
+        return JsonResponse({
+            "items": done,
+            "english": pieces,
+            "speech_lang": LANGUAGES[lang][1],
+        })
     except Exception as e:
         print(f"[error] {e}")
         return JsonResponse({"error": "busy"}, status=503)
+
 
 @require_POST
 def save(request):
     """Save a finished lesson (called by the page after all 3 parts arrive)."""
     text = request.POST.get("text", "")
-    Lesson.objects.create(
+    latency = request.POST.get("latency_ms", "")
+    lesson_txt = request.POST.get("lesson", "")
+    questions_txt = request.POST.get("questions", "")
+    story_txt = request.POST.get("story", "")
+    lesson = Lesson.objects.create(
         title=text.strip()[:60],
         language=request.POST.get("language", ""),
         grade=request.POST.get("grade", "2"),
         original_text=text,
-        simplified_text=request.POST.get("lesson", ""),
-        questions=request.POST.get("questions", ""),
-        story=request.POST.get("story", ""),
+        simplified_text=lesson_txt,
+        questions=questions_txt,
+        story=story_txt,
+        machine_lesson=lesson_txt,
+        machine_questions=questions_txt,
+        machine_story=story_txt,
+        english_json=request.POST.get("english", ""),
+        latency_ms=int(latency) if latency.isdigit() else None,
     )
-    return JsonResponse({"ok": True})
+    return JsonResponse({"ok": True, "id": lesson.id})
+
+def review(request, pk):
+    """Teacher reviews one lesson: approve, edit, or flag."""
+    lesson = get_object_or_404(Lesson, pk=pk)
+
+    if request.method == "POST":
+        action = request.POST.get("action", "save")
+        new_simplified = request.POST.get("simplified_text", "").strip()
+        new_questions = request.POST.get("questions", "").strip()
+        new_story = request.POST.get("story", "").strip()
+
+        changed = (new_simplified != lesson.simplified_text.strip()
+                   or new_questions != lesson.questions.strip()
+                   or new_story != lesson.story.strip())
+
+        lesson.simplified_text = new_simplified
+        lesson.questions = new_questions
+        lesson.story = new_story
+        lesson.teacher_note = request.POST.get("teacher_note", "").strip()
+
+        rating = request.POST.get("rating", "")
+        lesson.rating = int(rating) if rating.isdigit() and 1 <= int(rating) <= 5 else None
+        lesson.feedback_comment = request.POST.get("feedback_comment", "").strip()
+
+        if action == "flag":
+            lesson.status = "flagged"
+        elif action == "approve":
+            lesson.status = "edited" if changed else "approved"
+        elif changed:
+            lesson.status = "edited"
+
+        lesson.reviewed_at = timezone.now()
+        lesson.save()
+        return redirect(f"/review/{lesson.id}/?saved=1")
+
+    return render(request, "core/review.html", {
+        "lesson": lesson,
+        "saved": request.GET.get("saved"),
+    })
+
+
+def evaluation(request):
+    """Numbers for the project report."""
+    lessons = Lesson.objects.all()
+    total = lessons.count()
+    by_status = {r["status"]: r["n"] for r in lessons.values("status").annotate(n=Count("id"))}
+    pending = by_status.get("pending", 0)
+    approved = by_status.get("approved", 0)
+    edited = by_status.get("edited", 0)
+    flagged = by_status.get("flagged", 0)
+    reviewed = total - pending
+
+    def pct(n, d):
+        return round(100 * n / d, 1) if d else 0
+
+    rated = lessons.exclude(rating__isnull=True)
+    avg_rating = rated.aggregate(a=Avg("rating"))["a"]
+    avg_lat = lessons.exclude(latency_ms__isnull=True).aggregate(a=Avg("latency_ms"))["a"]
+
+    stats = {
+        "total": total, "pending": pending, "approved": approved,
+        "edited": edited, "flagged": flagged, "reviewed": reviewed,
+        "approved_pct": pct(approved, reviewed),
+        "edited_pct": pct(edited, reviewed),
+        "flagged_pct": pct(flagged, reviewed),
+        "rated": rated.count(),
+        "avg_rating": round(avg_rating, 2) if avg_rating else None,
+        "avg_latency": round(avg_lat / 1000, 1) if avg_lat else None,
+    }
+    by_language = lessons.values("language").annotate(n=Count("id"), r=Avg("rating"))
+    comments = lessons.exclude(feedback_comment="")[:10]
+    return render(request, "core/evaluation.html", {
+        "stats": stats, "by_language": by_language, "comments": comments,
+    })

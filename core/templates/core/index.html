@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8"><title>Lesson Helper</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2b6cb0">
   <style>
     @media print {
       #lesson-form, button, .no-print { display: none !important; }
@@ -10,17 +12,53 @@
     }
     .err { background:#fde8e8; border:1px solid #e0a0a0; padding:10px; border-radius:6px; }
     .wait { color:#777; }
+    .mic-on { background:#fde8e8; border:1px solid #d33; }
+    .hint { font-size:13px; color:#555; margin:4px 0; }
+    .en { color:#555; font-size:15px; border-left:3px solid #ccc; padding-left:10px; margin-top:-6px; }
+    .hide-en .en { display:none; }
+    .scan-box { background:#f4f8ff; border:1px solid #c8d8f0; padding:8px 10px; border-radius:6px; margin:8px 0; }
   </style>
 </head>
 <body style="font-family:sans-serif;max-width:700px;margin:30px auto;padding:0 16px">
   <h2>Mother Tongue Lesson Helper</h2>
-  <p class="no-print"><a href="/history/">📚 Past lessons</a></p>
+  <p class="no-print"><a href="/history/">📚 Past lessons</a> | <a href="/evaluation/">📊 Evaluation</a></p>
 
   <form method="post" id="lesson-form">
     {% csrf_token %}
-    <textarea name="text" rows="5" style="width:100%" placeholder="Paste lesson text in English">{{ text }}</textarea>
+    <textarea name="text" id="text-box" rows="5" style="width:100%" placeholder="Type, paste, speak, or scan the lesson (any of the 5 languages or English)">{{ text }}</textarea>
+
+    <p class="no-print">
+      <button type="button" id="mic-btn">🎤 Speak</button>
+      I will speak in:
+      <select id="mic-lang">
+        <option value="en-IN">English</option>
+        <option value="hi-IN">Hindi</option>
+        <option value="kn-IN">Kannada</option>
+        <option value="mr-IN">Marathi</option>
+        <option value="ta-IN">Tamil</option>
+        <option value="te-IN">Telugu</option>
+      </select>
+    </p>
+
+    <div class="scan-box no-print">
+      <button type="button" id="scan-btn">📷 Scan textbook page</button>
+      Page language:
+      <select id="scan-lang">
+        <option value="eng">English</option>
+        <option value="kan">Kannada</option>
+        <option value="hin">Hindi</option>
+        <option value="mar">Marathi</option>
+        <option value="tam">Tamil</option>
+        <option value="tel">Telugu</option>
+      </select>
+      <input type="file" id="scan-file" accept="image/*" style="display:none">
+      <p class="hint" id="scan-status">Take a photo or choose an image of a textbook page. The text will appear in the box above - please check and correct it before generating.</p>
+    </div>
+
+    <p class="hint no-print" id="detected">Detected language: -</p>
+
     <p>
-      Language:
+      Translate to:
       <select name="language">
         {% for code, info in languages.items %}
           <option value="{{ code }}" {% if code == selected_lang %}selected{% endif %}>{{ info.0 }}</option>
@@ -32,12 +70,20 @@
   </form>
 
   <div id="result" style="display:none">
+    <p class="hint" id="english-note"></p>
+    <p class="no-print"><label><input type="checkbox" id="show-en" checked> Show English under each section (bilingual)</label></p>
+
     <h3>Lesson</h3>
     <p id="lesson"></p>
+    <p class="en" id="lesson-en"></p>
+
     <h3>Questions</h3>
     <div id="questions"></div>
+    <div class="en" id="questions-en"></div>
+
     <h3>Story</h3>
     <p id="story"></p>
+    <p class="en" id="story-en"></p>
 
     <button onclick="speak('lesson')">🔊 Read lesson</button>
     <button onclick="speak('questions')">🔊 Read questions</button>
@@ -46,21 +92,210 @@
     <button onclick="window.print()">🖨 Print</button>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script>
     const form = document.getElementById('lesson-form');
     const btn = document.getElementById('go-btn');
+    const box = document.getElementById('text-box');
+    const micBtn = document.getElementById('mic-btn');
+    const micLang = document.getElementById('mic-lang');
+    const detectedEl = document.getElementById('detected');
+    const resultEl = document.getElementById('result');
     let speechLang = 'en-IN';
+    let englishText = null;                                       // English version of the teacher's text
+    let englishParts = { lesson: '', questions: [], story: '' };  // English version of the output
 
+    document.getElementById('show-en').addEventListener('change', function () {
+      resultEl.classList.toggle('hide-en', !this.checked);
+    });
+
+    // ---------- Language detection (script + common words for Hindi vs Marathi) ----------
+    const MARATHI_WORDS = new Set(['आहे', 'आहेत', 'आणि', 'नाही', 'होता', 'होती', 'होते', 'मध्ये', 'च्या', 'आपण', 'त्यांना']);
+    const HINDI_WORDS = new Set(['है', 'हैं', 'और', 'नहीं', 'था', 'थी', 'थे', 'में', 'का', 'की', 'के', 'को', 'यह', 'वह', 'से']);
+
+    // Devanagari is shared by Hindi and Marathi: decide by common function words
+    function devanagariVariant(text) {
+      const words = text.match(/[ऀ-ॣ०-ॿ]+/g) || [];
+      let mr = 0, hi = 0;
+      words.forEach(function (w) {
+        if (MARATHI_WORDS.has(w)) mr++;
+        if (HINDI_WORDS.has(w)) hi++;
+      });
+      return mr > hi ? 'Marathi' : 'Hindi';
+    }
+
+    function detectLanguage(text) {
+      const counts = {
+        'Kannada': (text.match(/[ಀ-೿]/g) || []).length,
+        'Telugu': (text.match(/[ఀ-౿]/g) || []).length,
+        'Tamil': (text.match(/[஀-௿]/g) || []).length,
+        'Hindi': (text.match(/[ऀ-ॿ]/g) || []).length,
+        'English': (text.match(/[A-Za-z]/g) || []).length
+      };
+      let best = null, max = 0;
+      for (const k in counts) { if (counts[k] > max) { max = counts[k]; best = k; } }
+      if (best === 'Hindi') best = devanagariVariant(text);   // Hindi or Marathi
+      return best;
+    }
+
+    function updateDetected() {
+      const lang = detectLanguage(box.value);
+      if (!lang) { detectedEl.textContent = 'Detected language: -'; return; }
+      detectedEl.textContent = 'Detected language: ' + lang +
+        (lang !== 'English' ? '  (will be translated to English first)' : '');
+    }
+    box.addEventListener('input', updateDetected);
+    updateDetected();
+
+    // ---------- Speech input ----------
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recog = null, listening = false, baseText = '';
+
+    if (!SR) {
+      micBtn.disabled = true;
+      micBtn.textContent = '🎤 Not supported (use Chrome or Edge)';
+    }
+
+    function stopMic() {
+      listening = false;
+      if (recog) { try { recog.stop(); } catch (e) {} }
+      micBtn.textContent = '🎤 Speak';
+      micBtn.classList.remove('mic-on');
+    }
+
+    micBtn.addEventListener('click', function () {
+      if (!SR) return;
+      if (listening) { stopMic(); return; }
+
+      recog = new SR();
+      recog.lang = micLang.value;
+      recog.continuous = true;
+      recog.interimResults = true;
+      baseText = box.value ? box.value.replace(/\s+$/, '') + ' ' : '';
+
+      recog.onresult = function (ev) {
+        let finalText = '', interim = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          const t = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) finalText += t + ' ';
+          else interim += t;
+        }
+        box.value = baseText + finalText + interim;
+        updateDetected();
+      };
+      recog.onerror = function (ev) {
+        if (ev.error === 'not-allowed') {
+          alert('Microphone is blocked. Click the lock icon near the address bar and allow the microphone.');
+        }
+        stopMic();
+      };
+      recog.onend = function () { if (listening) stopMic(); };
+
+      try {
+        recog.start();
+        listening = true;
+        micBtn.textContent = '⏹ Stop listening';
+        micBtn.classList.add('mic-on');
+      } catch (e) { stopMic(); }
+    });
+
+    // ---------- Textbook page scan (OCR with Tesseract.js, runs in the browser) ----------
+    const scanBtn = document.getElementById('scan-btn');
+    const scanFile = document.getElementById('scan-file');
+    const scanLang = document.getElementById('scan-lang');
+    const scanStatus = document.getElementById('scan-status');
+
+    // Shrink very large phone photos so OCR is faster
+    function shrinkImage(file, maxSide) {
+      return new Promise(function (resolve) {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = function () {
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          canvas.toBlob(function (blob) { resolve(blob || file); }, 'image/png');
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+
+    scanBtn.addEventListener('click', function () {
+      if (typeof Tesseract === 'undefined') {
+        alert('The scanner could not load. Please check your internet connection and reload the page.');
+        return;
+      }
+      scanFile.click();
+    });
+
+    scanFile.addEventListener('change', async function () {
+      const file = scanFile.files[0];
+      if (!file) return;
+
+      scanBtn.disabled = true;
+      scanBtn.textContent = 'Reading page... ⏳';
+      scanStatus.textContent = 'Preparing image...';
+      let worker = null;
+      try {
+        const image = await shrinkImage(file, 2000);
+        const lang = scanLang.value;
+        // Tesseract downloads the language data the first time (a few MB), then reuses it
+        worker = await Tesseract.createWorker(lang, 1, {
+          logger: function (m) {
+            if (m.status === 'recognizing text') {
+              scanStatus.textContent = 'Reading page... ' + Math.round(m.progress * 100) + '%';
+            } else if (m.status) {
+              scanStatus.textContent = 'Loading (' + m.status + ')...';
+            }
+          }
+        });
+        const result = await worker.recognize(image);
+        const text = (result.data.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+
+        if (!text) {
+          scanStatus.textContent = 'No text found. Try a clearer, well-lit photo with the page held straight.';
+        } else {
+          box.value = box.value.trim() ? box.value.replace(/\s+$/, '') + '\n' + text : text;
+          updateDetected();
+          scanStatus.textContent = 'Done. Please read the text above and correct any mistakes before clicking Generate.';
+        }
+      } catch (e) {
+        scanStatus.textContent = 'Could not read the page. Check your internet connection and try again.';
+      } finally {
+        if (worker) { try { await worker.terminate(); } catch (e) {} }
+        scanBtn.disabled = false;
+        scanBtn.textContent = '📷 Scan textbook page';
+        scanFile.value = '';
+      }
+    });
+
+    // ---------- Lesson generation ----------
     function showWaiting(id) {
       const el = document.getElementById(id);
       el.className = 'wait';
       el.textContent = '⏳ Preparing...';
     }
 
+    function fillQuestions(el, items) {
+      el.innerHTML = '';
+      const ol = document.createElement('ol');
+      items.forEach(function (q) {
+        const li = document.createElement('li');
+        li.textContent = q;
+        ol.appendChild(li);
+      });
+      el.appendChild(ol);
+    }
+
     async function loadPart(which, id) {
       const el = document.getElementById(id);
       const data = new FormData(form);      // includes the CSRF token
       data.append('part', which);
+      if (englishText) data.set('text', englishText);   // use the English version
       try {
         const resp = await fetch('/part/', { method: 'POST', body: data });
         const json = await resp.json();
@@ -68,17 +303,15 @@
 
         speechLang = json.speech_lang;
         el.className = '';
+        const enEl = document.getElementById(id + '-en');
         if (which === 'questions') {
-          el.innerHTML = '';
-          const ol = document.createElement('ol');
-          json.items.forEach(function (q) {
-            const li = document.createElement('li');
-            li.textContent = q;
-            ol.appendChild(li);
-          });
-          el.appendChild(ol);
+          fillQuestions(el, json.items);
+          englishParts.questions = json.english || [];
+          fillQuestions(enEl, englishParts.questions);
         } else {
           el.textContent = json.items[0];
+          englishParts[which] = (json.english || [''])[0];
+          enEl.textContent = englishParts[which];
         }
       } catch (e) {
         el.className = 'err';
@@ -88,17 +321,51 @@
 
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();                  // stay on the page
+
+      if (box.value.trim().split(/\s+/).length < 8) {
+        alert('Please enter or speak at least 2-3 sentences (8+ words) so the questions and story match your lesson.');
+        return;
+      }
+
+      stopMic();
+      const oldLink = document.getElementById('review-link');
+      if (oldLink) oldLink.remove();
       speechSynthesis.cancel();
       btn.disabled = true;
       btn.textContent = 'Working... ⏳';
+      const t0 = performance.now();         // start of the timer (for the evaluation page)
 
-      document.getElementById('result').style.display = 'block';
+      // Step A: if the lesson is not in English, translate it to English first
+      englishText = null;
+      englishParts = { lesson: '', questions: [], story: '' };
+      const noteEl = document.getElementById('english-note');
+      noteEl.textContent = '';
+      if (detectLanguage(box.value) !== 'English') {
+        btn.textContent = 'Translating to English... ⏳';
+        try {
+          const r = await fetch('/english/', { method: 'POST', body: new FormData(form) });
+          const j = await r.json();
+          if (!r.ok) throw new Error('failed');
+          englishText = j.text;
+          noteEl.textContent = 'Understood as (English): ' + englishText;
+        } catch (e) {
+          alert('Could not translate your lesson to English right now. Please try again in a minute.');
+          btn.disabled = false;
+          btn.textContent = 'Generate';
+          return;
+        }
+      }
+
+      resultEl.style.display = 'block';
+      ['lesson-en', 'questions-en', 'story-en'].forEach(function (i) {
+        document.getElementById(i).innerHTML = '';
+      });
       showWaiting('lesson');
       showWaiting('questions');
       showWaiting('story');
 
       // One after another: each section appears as soon as it is ready
-            await loadPart('lesson', 'lesson');
+      await loadPart('lesson', 'lesson');
       await loadPart('questions', 'questions');
       await loadPart('story', 'story');
 
@@ -111,7 +378,19 @@
                         .map(function (li) { return li.textContent; });
         data.append('questions', qs.join('\n'));
         data.append('story', document.getElementById('story').innerText);
-        try { await fetch('/save/', { method: 'POST', body: data }); } catch (e) {}
+        data.append('english', JSON.stringify(englishParts));
+        data.append('latency_ms', Math.round(performance.now() - t0));
+        try {
+          const r = await fetch('/save/', { method: 'POST', body: data });
+          const j = await r.json();
+          if (j.id) {
+            const p = document.createElement('p');
+            p.id = 'review-link';
+            p.className = 'no-print';
+            p.innerHTML = '✅ Saved. <a href="/review/' + j.id + '/">Review and approve this lesson</a>';
+            resultEl.appendChild(p);
+          }
+        } catch (e) {}
       }
 
       btn.disabled = false;
@@ -124,6 +403,11 @@
       u.lang = speechLang;
       u.rate = 0.9;   // slightly slower, easier for children
       speechSynthesis.speak(u);
+    }
+
+    // ---------- Installable app (PWA) ----------
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(function () {});
     }
   </script>
 </body>

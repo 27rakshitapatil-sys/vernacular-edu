@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><title>Evaluation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    table { border-collapse:collapse; width:100%; margin:10px 0; }
+    td, th { border:1px solid #ddd; padding:8px; text-align:left; }
+    th { background:#f3f3f3; }
+  </style>
+</head>
+<body style="font-family:sans-serif;max-width:700px;margin:30px auto;padding:0 16px">
+  <h2>📊 Evaluation</h2>
+  <p><a href="/">← Lesson helper</a> | <a href="/history/">📚 Past lessons</a></p>
+
+  <h3>Teacher review results</h3>
+  <table>
+    <tr><th>Total lessons generated</th><td>{{ stats.total }}</td></tr>
+    <tr><th>Reviewed by teacher</th><td>{{ stats.reviewed }} (pending: {{ stats.pending }})</td></tr>
+    <tr><th>Approved without changes</th><td>{{ stats.approved }} ({{ stats.approved_pct }}%)</td></tr>
+    <tr><th>Edited by teacher</th><td>{{ stats.edited }} ({{ stats.edited_pct }}%)</td></tr>
+    <tr><th>Flagged as wrong</th><td>{{ stats.flagged }} ({{ stats.flagged_pct }}%)</td></tr>
+  </table>
+
+  <h3>Quality and speed</h3>
+  <table>
+    <tr><th>Average teacher rating (1-5)</th>
+        <td>{% if stats.avg_rating %}{{ stats.avg_rating }} from {{ stats.rated }} ratings{% else %}no ratings yet{% endif %}</td></tr>
+    <tr><th>Average time to generate a full lesson</th>
+        <td>{% if stats.avg_latency %}{{ stats.avg_latency }} seconds{% else %}no data yet{% endif %}</td></tr>
+  </table>
+
+  <h3>By language</h3>
+  <table>
+    <tr><th>Language</th><th>Lessons</th><th>Avg rating</th></tr>
+    {% for row in by_language %}
+      <tr><td>{{ row.language }}</td><td>{{ row.n }}</td>
+          <td>{% if row.r %}{{ row.r|floatformat:1 }}{% else %}-{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h3>Teacher comments</h3>
+  <ul>
+    {% for l in comments %}<li>{{ l.feedback_comment }} <small>({{ l.language }}, grade {{ l.grade }})</small></li>
+    {% empty %}<li>No comments yet.</li>{% endfor %}
+  </ul>
+</body>
+</html>

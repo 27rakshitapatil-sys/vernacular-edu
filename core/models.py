@@ -1,7 +1,15 @@
+import json
 from django.db import models
 
 
 class Lesson(models.Model):
+    STATUS_CHOICES = [
+        ("pending", "Pending review"),
+        ("approved", "Approved"),
+        ("edited", "Edited by teacher"),
+        ("flagged", "Flagged"),
+    ]
+
     title = models.CharField(max_length=200)
     language = models.CharField(max_length=10)
     grade = models.CharField(max_length=20)
@@ -11,8 +19,44 @@ class Lesson(models.Model):
     story = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # Bilingual primer: English version stored as JSON
+    english_json = models.TextField(blank=True, default="")
+    # Untouched machine output, kept so we can measure how much teachers edit (chrF++)
+    machine_lesson = models.TextField(blank=True, default="")
+    machine_questions = models.TextField(blank=True, default="")
+    machine_story = models.TextField(blank=True, default="")
+
+    # Teacher review loop
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
+    teacher_note = models.TextField(blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    # Feedback and measurements (for the evaluation chapter)
+    rating = models.IntegerField(null=True, blank=True)
+    feedback_comment = models.TextField(blank=True, default="")
+    latency_ms = models.IntegerField(null=True, blank=True)
+
     class Meta:
         ordering = ["-created_at"]
 
+    @property
+    def english(self):
+        try:
+            return json.loads(self.english_json) if self.english_json else {}
+        except ValueError:
+            return {}
+
     def __str__(self):
         return f"{self.title} ({self.language}, grade {self.grade})"
+
+
+class GlossaryTerm(models.Model):
+    english = models.CharField(max_length=100, unique=True)
+    kn = models.CharField("Kannada", max_length=100, blank=True)
+    hi = models.CharField("Hindi", max_length=100, blank=True)
+    mr = models.CharField("Marathi", max_length=100, blank=True)
+    ta = models.CharField("Tamil", max_length=100, blank=True)
+    te = models.CharField("Telugu", max_length=100, blank=True)
+
+    def __str__(self):
+        return self.english

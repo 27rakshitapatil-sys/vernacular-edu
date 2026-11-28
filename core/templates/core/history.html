@@ -1,34 +1,40 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8"><title>Past lessons</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Past Lessons</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 15px; }
-    details { border: 1px solid #ccc; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
-    summary { cursor: pointer; font-weight: bold; }
-    .meta { color: #666; font-size: 0.85em; font-weight: normal; }
-    pre { white-space: pre-wrap; font-family: inherit; }
+    .badge { padding:2px 10px; border-radius:12px; font-size:13px; }
+    .pending { background:#eee; } .approved { background:#d9f2d9; }
+    .edited { background:#dce8fb; } .flagged { background:#fde8e8; }
+    .card { border:1px solid #ddd; border-radius:8px; padding:10px 14px; margin:12px 0; }
+    .en { color:#555; border-left:3px solid #ccc; padding-left:10px; }
   </style>
 </head>
-<body>
-  <h1>Past Lessons</h1>
-  <p><a href="/">&larr; Back to lesson helper</a></p>
+<body style="font-family:sans-serif;max-width:700px;margin:30px auto;padding:0 16px">
+  <h2>Past lessons</h2>
+  <p><a href="/">← Back to lesson helper</a></p>
 
-  {% for lesson in lessons %}
-    <details>
-      <summary>
-        {{ lesson.title }}
-        <span class="meta">({{ lesson.language }}, grade {{ lesson.grade }}, {{ lesson.created_at|date:"d M Y, H:i" }})</span>
-      </summary>
-      <h3>Lesson</h3>
-      <pre>{{ lesson.simplified_text }}</pre>
-      <h3>Questions</h3>
-      <pre>{{ lesson.questions }}</pre>
-      <h3>Story</h3>
-      <pre>{{ lesson.story }}</pre>
-    </details>
+  {% for l in lessons %}
+    <div class="card">
+      <b>{{ l.title }}</b><br>
+      <span class="badge {{ l.status }}">{{ l.get_status_display }}</span>
+      {{ l.language }} · Grade {{ l.grade }} · {{ l.created_at|date:"d M Y, h:i A" }}
+      · <a href="/review/{{ l.id }}/">Review</a>
+      <details>
+        <summary>Show lesson</summary>
+        <p>{{ l.simplified_text }}</p>
+        <p style="white-space:pre-line">{{ l.questions }}</p>
+        <p>{{ l.story }}</p>
+        {% if l.english %}
+          <div class="en">
+            <p>{{ l.english.lesson }}</p>
+            <ol>{% for q in l.english.questions %}<li>{{ q }}</li>{% endfor %}</ol>
+            <p>{{ l.english.story }}</p>
+          </div>
+        {% endif %}
+      </details>
+    </div>
   {% empty %}
     <p>No saved lessons yet.</p>
   {% endfor %}
