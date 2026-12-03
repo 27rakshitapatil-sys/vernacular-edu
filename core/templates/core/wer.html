@@ -1,0 +1,149 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><title>Speech accuracy (WER)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: sans-serif; max-width: 760px; margin: 30px auto; padding: 0 16px; }
+    textarea { width: 100%; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
+    td, th { border: 1px solid #ccc; padding: 4px 6px; text-align: left; vertical-align: top; }
+    .mic-on { background: #fde8e8; border: 1px solid #d33; }
+    .hint { font-size: 13px; color: #555; }
+  </style>
+</head>
+<body>
+  <h2>Speech accuracy test (WER)</h2>
+  <p class="hint">1) Type or paste the sentence you will read. 2) Choose the language. 3) Click Speak, read the sentence aloud, click Stop. 4) Click "Add to results". Use Chrome or Edge, a quiet room, and the same microphone for all tests.</p>
+
+  <p>Language:
+    <select id="lang">
+      <option value="en-IN">English</option>
+      <option value="hi-IN">Hindi</option>
+      <option value="kn-IN">Kannada</option>
+      <option value="mr-IN">Marathi</option>
+      <option value="ta-IN">Tamil</option>
+      <option value="te-IN">Telugu</option>
+    </select>
+  </p>
+  <p>Reference sentence (what you will read aloud):</p>
+  <textarea id="ref" rows="2"></textarea>
+  <p><button id="mic">🎤 Speak</button> <span id="state" class="hint"></span></p>
+  <p>Heard: <b id="heard">-</b></p>
+  <p id="result">WER: -</p>
+  <button id="add">➕ Add to results</button>
+
+  <h3>Results</h3>
+  <table id="tbl">
+    <thead><tr><th>Language</th><th>Reference</th><th>Heard</th><th>WER %</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p id="summary"></p>
+  <button id="csv">⬇ Download CSV</button>
+
+  <script>
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = document.getElementById('mic');
+    const heardEl = document.getElementById('heard');
+    const resultEl = document.getElementById('result');
+    const refEl = document.getElementById('ref');
+    const langEl = document.getElementById('lang');
+    const stateEl = document.getElementById('state');
+    let recog = null, listening = false, heard = '', lastWer = null;
+    const rows = [];
+
+    function words(s) {
+      return s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+    }
+
+    function wer(ref, hyp) {
+      const r = words(ref), h = words(hyp);
+      if (!r.length) return null;
+      const d = [];
+      for (let i = 0; i <= r.length; i++) { d[i] = [i]; }
+      for (let j = 1; j <= h.length; j++) { d[0][j] = j; }
+      for (let i = 1; i <= r.length; i++) {
+        for (let j = 1; j <= h.length; j++) {
+          const cost = r[i - 1] === h[j - 1] ? 0 : 1;
+          d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+        }
+      }
+      return 100 * d[r.length][h.length] / r.length;
+    }
+
+    function stopMic() {
+      listening = false;
+      if (recog) { try { recog.stop(); } catch (e) {} }
+      micBtn.textContent = '🎤 Speak';
+      micBtn.classList.remove('mic-on');
+      stateEl.textContent = '';
+    }
+
+    micBtn.addEventListener('click', function () {
+      if (!SR) { alert('Speech recognition is not supported. Use Chrome or Edge.'); return; }
+      if (listening) { stopMic(); return; }
+      heard = '';
+      heardEl.textContent = '...';
+      resultEl.textContent = 'WER: -';
+      recog = new SR();
+      recog.lang = langEl.value;
+      recog.continuous = true;
+      recog.interimResults = true;
+      recog.onresult = function (ev) {
+        let t = '';
+        for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
+        heard = t.trim();
+        heardEl.textContent = heard;
+        lastWer = wer(refEl.value, heard);
+        resultEl.textContent = 'WER: ' + (lastWer === null ? '-' : lastWer.toFixed(1) + ' %');
+      };
+      recog.onerror = function (ev) {
+        if (ev.error === 'not-allowed') alert('Microphone is blocked. Allow it from the lock icon near the address bar.');
+        stopMic();
+      };
+      recog.onend = function () { if (listening) stopMic(); };
+      try { recog.start(); listening = true; micBtn.textContent = '⏹ Stop'; micBtn.classList.add('mic-on'); stateEl.textContent = 'Listening... read the sentence now'; }
+      catch (e) { stopMic(); }
+    });
+
+    function renderTable() {
+      const tb = document.querySelector('#tbl tbody');
+      tb.innerHTML = '';
+      const by = {};
+      rows.forEach(function (r) {
+        const tr = document.createElement('tr');
+        [r.lang, r.ref, r.heard, r.wer.toFixed(1)].forEach(function (v) {
+          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+        (by[r.lang] = by[r.lang] || []).push(r.wer);
+      });
+      const parts = Object.keys(by).map(function (l) {
+        const a = by[l]; const avg = a.reduce(function (x, y) { return x + y; }, 0) / a.length;
+        return l + ': ' + avg.toFixed(1) + '% (' + a.length + ' sentences)';
+      });
+      document.getElementById('summary').textContent = parts.length ? 'Average WER - ' + parts.join(' | ') : '';
+    }
+
+    document.getElementById('add').addEventListener('click', function () {
+      stopMic();
+      if (lastWer === null || !heard) { alert('Read a sentence first.'); return; }
+      rows.push({ lang: langEl.value, ref: refEl.value.trim(), heard: heard, wer: lastWer });
+      renderTable();
+      heard = ''; lastWer = null; heardEl.textContent = '-'; resultEl.textContent = 'WER: -'; refEl.value = '';
+    });
+
+    document.getElementById('csv').addEventListener('click', function () {
+      if (!rows.length) return;
+      const esc = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
+      const lines = ['language,reference,heard,wer_percent'].concat(
+        rows.map(function (r) { return [r.lang, esc(r.ref), esc(r.heard), r.wer.toFixed(1)].join(','); }));
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'wer_results.csv';
+      a.click();
+    });
+  </script>
+</body>
+</html>

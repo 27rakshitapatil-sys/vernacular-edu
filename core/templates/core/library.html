@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Textbook Library - VidyaVaani</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --brand:#0f766e; --brand-dark:#115e59; --soft:#f0fdfa; --side:#ffffff; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:#f9fafb; color:var(--ink); line-height:1.6; font-family:"Inter","Segoe UI",system-ui,"Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif; }
+    .ic { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+    .side { position:fixed; inset:0 auto 0 0; width:240px; background:var(--side); color:var(--ink); border-right:1px solid var(--line); padding:22px 14px; display:flex; flex-direction:column; gap:26px; }
+    .brand { display:flex; gap:10px; align-items:center; padding:0 8px; }
+    .logo { width:38px; height:38px; border-radius:10px; background:var(--brand); color:#fff; display:grid; place-items:center; font-weight:700; }
+    .brand strong { display:block; font-size:17px; line-height:1.2; }
+    .brand small { color:#9ca3af; font-size:12px; }
+    nav { display:flex; flex-direction:column; gap:4px; }
+    nav a { display:flex; gap:10px; align-items:center; color:#4b5563; text-decoration:none; font-size:14px; font-weight:500; padding:10px 12px; border-radius:8px; }
+    nav a:hover { background:#f3f4f6; color:var(--ink); }
+    nav a.active { background:var(--soft); color:var(--brand); font-weight:600; }
+    .side-note { margin-top:auto; font-size:12px; color:#9ca3af; padding:0 8px; }
+    .page { margin-left:240px; }
+    .head { background:#fff; border-bottom:1px solid var(--line); padding:22px 32px; }
+    .head h1 { margin:0; font-size:22px; line-height:1.3; }
+    .head p { margin:2px 0 0; color:var(--muted); font-size:14px; }
+    main { max-width:1000px; margin:0 auto; padding:24px 32px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:18px; box-shadow:0 1px 3px rgba(15,23,42,.05); }
+    .card h2, .card h3 { margin:0 0 14px; font-size:15px; font-weight:600; }
+    .step { display:inline-grid; place-items:center; width:24px; height:24px; margin-right:8px; border-radius:50%; background:var(--soft); color:var(--brand); font-size:12px; }
+    textarea, select, input[type=number] { font:inherit; font-size:14px; color:inherit; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; }
+    textarea { width:100%; min-height:160px; resize:vertical; font-size:15px; }
+    textarea:focus, select:focus, input:focus, button:focus-visible, a:focus-visible { outline:3px solid #99f6e4; border-color:var(--brand); }
+    input[type=number] { width:80px; }
+    .tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:14px 0 0; }
+    .tool { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:14px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .generate-row { border-top:1px solid var(--line); padding-top:18px; margin-top:18px; align-items:flex-end; }
+    .generate-row label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--muted); }
+    .generate-row select { min-width:180px; }
+    .generate-row select, .generate-row input { color:var(--ink); }
+    button { font:inherit; font-size:14px; font-weight:600; cursor:pointer; background:#fff; color:var(--ink); border:1px solid #cbd5e1; border-radius:8px; padding:9px 16px; }
+    button:hover { background:var(--soft); border-color:#5eead4; }
+    button:disabled { opacity:.6; cursor:wait; }
+    #go-btn { margin-left:auto; background:var(--brand); border-color:var(--brand); color:#fff; padding:11px 28px; }
+    #go-btn:hover { background:var(--brand-dark); }
+    button.mic-on { background:#fee2e2; border-color:#dc2626; color:#b91c1c; }
+    .hint { font-size:13px; color:var(--muted); margin:8px 0 0; }
+    .err { background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; padding:10px 12px; border-radius:8px; }
+    .wait { color:var(--muted); }
+    #lesson, #story { white-space:pre-line; }
+    .en { color:var(--muted); font-size:14px; border-left:3px solid #99f6e4; padding-left:12px; }
+    .hide-en .en, .en:empty { display:none; }
+    .actions { margin-bottom:14px; }
+    #review-link { background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:10px 14px; }
+    @media (max-width:800px) {
+      .side { position:static; width:auto; border-right:0; border-bottom:1px solid var(--line); padding:14px 12px; gap:12px; }
+      nav { flex-direction:row; flex-wrap:wrap; }
+      .side-note { display:none; }
+      .page { margin-left:0; }
+      .head, main { padding-left:16px; padding-right:16px; }
+      #go-btn { margin-left:0; width:100%; }
+    }
+    @media print {
+      .side, .head, .input-card, button, .no-print { display:none !important; }
+      body { background:#fff; font-size:18px; }
+      .page { margin:0; }
+      main { padding:0; }
+      .card { border:0; box-shadow:none; padding:0; }
+    }
+  
+    /* ---------- Bright student-friendly theme ---------- */
+    :root { --ink:#23304d; --muted:#5f6b85; --line:#e6e9f5; --brand:#5b4bdb; --brand-dark:#4737c4; --soft:#efedff; }
+    body { background:#f5f7ff; font-family:"Nunito","Segoe UI",system-ui,"Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif; }
+    .side { background:#fff; }
+    .logo { background:linear-gradient(135deg,#ff8a3d,#ff5c8a); border-radius:14px; }
+    nav a { font-weight:700; border-radius:14px; }
+    nav a .ic { width:32px; height:32px; padding:7px; border-radius:10px; }
+    nav a:nth-child(1) .ic { background:#efedff; color:#5b4bdb; }
+    nav a:nth-child(2) .ic { background:#fff0e5; color:#d9600f; }
+    nav a:nth-child(3) .ic { background:#e4f8ee; color:#148a55; }
+    nav a:nth-child(4) .ic { background:#ffe9f0; color:#d12f66; }
+    nav a.active { background:var(--soft); color:var(--brand); }
+    nav a.active .ic { background:var(--brand); color:#fff; }
+    .head { position:relative; overflow:hidden; border:0; margin:20px auto 0; max-width:936px; width:calc(100% - 64px); border-radius:24px; padding:28px 30px; color:#fff; background:linear-gradient(120deg,#5b4bdb,#8b5cf6 55%,#ec6aa0); }
+    .head h1 { font-size:28px; font-weight:800; }
+    .head p { color:#fff; font-size:15px; }
+    .head-text { position:relative; z-index:1; max-width:620px; }
+    .art { position:absolute; right:24px; bottom:0; width:170px; height:120px; }
+    .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    .chips span { background:rgba(255,255,255,.2); border-radius:999px; padding:4px 14px; font-size:14px; font-weight:700; }
+    .card { border-radius:20px; box-shadow:0 8px 24px rgba(70,60,160,.08); }
+    .card h2, .card h3 { font-size:18px; font-weight:800; }
+    .step { width:30px; height:30px; font-size:14px; background:var(--brand); color:#fff; }
+    textarea { border:2px solid #dcd8ff; border-radius:16px; background:#fcfcff; }
+    select, input[type=number], button { border-radius:12px; }
+    .tool { border:0; border-radius:16px; background:#fff3e8; }
+    .tool + .tool { background:#e8f8f0; }
+    #mic-btn { background:#f2761b; border-color:#f2761b; color:#fff; }
+    #mic-btn.mic-on { background:#c62828; border-color:#c62828; }
+    #scan-btn { background:#13875a; border-color:#13875a; color:#fff; }
+    #go-btn { background:linear-gradient(120deg,#5b4bdb,#c451b8); border:0; font-size:16px; border-radius:999px; padding:13px 32px; box-shadow:0 8px 18px rgba(91,75,219,.3); }
+    #go-btn:hover { filter:brightness(1.07); }
+    #result .card:nth-of-type(1) { border-top:6px solid #5b4bdb; }
+    #result .card:nth-of-type(2) { border-top:6px solid #f2761b; }
+    #result .card:nth-of-type(3) { border-top:6px solid #13875a; }
+    #lesson, #questions, #story { font-size:19px; line-height:1.9; }
+    @media (max-width:800px) { .head { width:calc(100% - 32px); padding:22px 20px; } .head h1 { font-size:23px; } .art { display:none; } }
+    @media print { .head { display:none !important; } #result .card { border:0 !important; } }
+  
+    /* ---------- Textbook library ---------- */
+    main { max-width:1200px; }
+    .head { max-width:1136px; }
+    .books { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:18px; }
+    @media (max-width:430px) { .books { grid-template-columns:1fr; } }
+    .books .card { min-width:0; }
+    iframe { width:100%; height:560px; border:2px solid var(--line); border-radius:14px; margin:12px 0; }
+    .main { background:var(--brand); border-color:var(--brand); color:#fff; width:100%; }
+    .main:hover, .lang:hover { background:var(--brand-dark); color:#fff; }
+    .lang { background:#13875a; border-color:#13875a; color:#fff; }
+    .lang:hover { background:#0f6b47; }
+    .line { margin:12px 0; }
+    #pageText { min-height:200px; font-size:18px; line-height:1.8; }
+    #status { font-size:13px; font-weight:700; color:var(--brand); }
+</style>
+</head>
+<body>
+  <aside class="side">
+    <div class="brand"><span class="logo">VV</span><span><strong>VidyaVaani</strong><small>Teacher workspace</small></span></div>
+    <nav>
+      <a href="/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Dashboard</a>
+      <a href="/history/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Past lessons</a>
+      <a href="/evaluation/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>Evaluation</a>
+      <a href="/library/" class="active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-6-2-9-1v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zM12 6v14"/></svg>Textbooks</a>
+    </nav>
+    <div class="side-note">Mother tongue based primary education</div>
+  </aside>
+
+  <div class="page">
+  <header class="head">
+    <div class="head-text">
+      <h1>Textbook Library</h1>
+      <p>Karnataka Class 3 EVS. Pick a page, then send its text to the lesson helper.</p>
+    </div>
+    <svg class="art" viewBox="0 0 170 120" aria-hidden="true">
+      <circle cx="132" cy="30" r="18" fill="#ffd54a"/>
+      <path d="M85 62C65 48 38 48 18 56v50c20-8 47-8 67 6z" fill="#fff"/>
+      <path d="M85 62c20-14 47-14 67-6v50c-20-8-47-8-67 6z" fill="#fff3e8"/>
+      <path d="M32 70c13-3 27-2 39 4M32 84c13-3 27-2 39 4M99 74c12-6 26-7 39-4M99 88c12-6 26-7 39-4" stroke="#8b5cf6" stroke-width="4" stroke-linecap="round" fill="none"/>
+    </svg>
+  </header>
+
+  <main>
+<div class="books">
+  <div class="card">
+    <h2>English medium ({{ en_pages }} pages)</h2>
+    Page: <input type="number" id="enPage" value="1" min="1" max="{{ en_pages }}">
+    <button onclick="goEn()">Show page</button>
+    <iframe title="English textbook" id="enFrame" src="/library/pdf/en/#page=1"></iframe>
+    <button class="main" onclick="sendPage('en')">Send this English page to Lesson Helper</button>
+  </div>
+  <div class="card">
+    <h2>Kannada medium ({{ kn_pages }} pages)</h2>
+    Page: <input type="number" id="knPage" value="1" min="1" max="{{ kn_pages }}">
+    <button onclick="goKn()">Show page</button>
+    <iframe title="Kannada textbook" id="knFrame" src="/library/pdf/kn/#page=1"></iframe>
+    <button class="main" onclick="sendPage('kn')">Send this Kannada page to Lesson Helper</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Page text and translations</h2>
+
+  <div class="row line">
+    <button onclick="loadText()">Load English text of this page</button>
+    <button onclick="loadKannada()">Load Kannada text of this page</button>
+    <span id="status"></span>
+  </div>
+
+  <div class="row line">
+    <b>Translate the English text into:</b>
+    <button class="lang" onclick="translateTo('kn')">Kannada</button>
+    <button class="lang" onclick="translateTo('hi')">Hindi</button>
+    <button class="lang" onclick="translateTo('mr')">Marathi</button>
+    <button class="lang" onclick="translateTo('ta')">Tamil</button>
+    <button class="lang" onclick="translateTo('te')">Telugu</button>
+  </div>
+
+  <textarea id="pageText" placeholder="Page text or translation appears here."></textarea>
+
+  <div class="row line">
+    <button onclick="copyText('pageText')">Copy text</button>
+    <button onclick="sendText('pageText')">Send this text to Lesson Helper</button>
+  </div>
+</div>
+
+  </main>
+  </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+var englishText = "";
+
+function setStatus(s) { document.getElementById("status").textContent = s; }
+
+function goEn() {
+  document.getElementById("enFrame").src = "/library/pdf/en/?p=" + Date.now() + "#page=" + document.getElementById("enPage").value;
+}
+function goKn() {
+  document.getElementById("knFrame").src = "/library/pdf/kn/?p=" + Date.now() + "#page=" + document.getElementById("knPage").value;
+}
+async function sendPage(m) {
+  var n = parseInt(document.getElementById(m === "en" ? "enPage" : "knPage").value, 10);
+  if (!n || n < 1) { alert("Type a page number first."); return; }
+  var text = "";
+  if (m === "en") {
+    setStatus("Loading English text...");
+    try {
+      var d = await (await fetch("/library/text/" + n + "/")).json();
+      text = d.text || "";
+    } catch (e) {}
+  } else {
+    text = await loadKannada();
+  }
+  if (!text) { setStatus("Could not get the text of this page."); alert("Could not get the text of this page."); return; }
+  document.getElementById("pageText").value = text;
+  sendText("pageText");
+}
+
+function loadText() {
+  var n = document.getElementById("enPage").value;
+  setStatus("Loading English text...");
+  fetch("/library/text/" + n + "/").then(r => r.json()).then(d => {
+    englishText = d.text || "";
+    document.getElementById("pageText").value = d.text || d.error || "";
+    setStatus(englishText ? "English text loaded." : "");
+  }).catch(() => setStatus("Could not load English text."));
+}
+
+async function loadKannada() {
+  var n = parseInt(document.getElementById("knPage").value, 10);
+  if (!n || n < 1) { alert("Type a Kannada page number first."); return; }
+  try {
+    setStatus("Rendering Kannada page " + n + "...");
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    var pdf = await pdfjsLib.getDocument("/library/pdf/kn/").promise;
+    var page = await pdf.getPage(n);
+    var viewport = page.getViewport({ scale: 2.5 });
+    var canvas = document.createElement("canvas");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise;
+
+    setStatus("Reading Kannada text (first time downloads the Kannada model, please wait)...");
+    var res = await Tesseract.recognize(canvas, "kan", {
+      logger: function (m) {
+        if (m.status === "recognizing text") {
+          setStatus("Reading Kannada text... " + Math.round(m.progress * 100) + "%");
+        }
+      }
+    });
+    var text = (res.data.text || "").trim();
+    document.getElementById("pageText").value = text || "No Kannada text found on this page.";
+    setStatus(text ? "Kannada text loaded. Check it against the page, OCR can make small mistakes." : "");
+    return text;
+  } catch (e) {
+    setStatus("Kannada OCR failed: " + e);
+    return "";
+  }
+}
+
+function translateTo(lang) {
+  var src = englishText || document.getElementById("pageText").value.trim();
+  if (!src) { alert("Click 'Load English text of this page' first."); return; }
+  setStatus("Translating...");
+  fetch("/library/translate/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: src, target: lang })
+  }).then(r => r.json()).then(d => {
+    document.getElementById("pageText").value = d.text || d.error || "";
+    setStatus(d.text ? "Translated." : "Translation failed.");
+  }).catch(() => setStatus("Translation failed."));
+}
+
+function copyText(id) {
+  var t = document.getElementById(id);
+  t.select();
+  document.execCommand("copy");
+}
+function sendText(id) {
+  var t = document.getElementById(id).value.replace(/\s*\n\s*/g, " ").trim();
+  if (!t) { alert("Load the text first."); return; }
+  try { localStorage.setItem("libraryText", t); } catch (e) {}
+  window.location.href = "/";
+}
+</script>
+</body>
+</html>
