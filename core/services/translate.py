@@ -46,15 +46,17 @@ def _google_many(texts, target):
 
 
 def _mymemory_many(texts, target):
+    from concurrent.futures import ThreadPoolExecutor
     from deep_translator import MyMemoryTranslator
-    tr = MyMemoryTranslator(source="en-US", target=MYMEMORY_CODES[target])
-    out = []
-    for t in texts:
-        if not t.strip():
-            out.append("")
-            continue
-        out.append(" ".join(tr.translate(piece) for piece in _chunks(t)))
-    return out
+
+    def one(t):
+        if not isinstance(t, str) or not t.strip():
+            return ""
+        tr = MyMemoryTranslator(source="en-US", target=MYMEMORY_CODES[target])
+        return " ".join(tr.translate(piece) for piece in _chunks(t))
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        return list(pool.map(one, texts))  # keeps the original order
 
 
 def _gemini_many(texts, target):

@@ -3,6 +3,8 @@ from django.urls import path
 from core import pwa
 from core import views
 from core import exports
+from core import wertest
+from core import library
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -15,5 +17,11 @@ urlpatterns = [
     path('evaluation/', views.evaluation, name='evaluation'),
     path("manifest.json", pwa.manifest),
     path("sw.js", pwa.service_worker),
-     path("export.csv", exports.export_csv),
-]
+    path("export.csv", exports.export_csv),
+    path("wer/", wertest.page),
+    path("library/", library.index),
+    path("library/pdf/<str:medium>/", library.pdf),
+    path("library/text/<int:n>/", library.text),
+    path("library/translate/", library.translate_text),
+    path("library/save_pair/", library.save_pair),
+    ]

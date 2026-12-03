@@ -47,6 +47,24 @@ def _parse_json(raw):
             return json.loads(match.group(0))
         raise
 
+def _as_text(value):
+    """Model output can be a string, a list or a dict: always return one string."""
+    if isinstance(value, list):
+        return " ".join(_as_text(v) for v in value if v)
+    if isinstance(value, dict):
+        return " ".join(_as_text(v) for v in value.values() if v)
+    return str(value or "").strip()
+
+
+def _as_questions(value):
+    if isinstance(value, str):
+        value = value.splitlines()
+    out = []
+    for q in value or []:
+        q = re.sub(r"^[\s\-\*\d\.\)]+", "", _as_text(q)).strip()
+        if q:
+            out.append(q)
+    return out[:3]
 
 def generate(text, grade=2):
     raw = ask(PROMPT.format(grade=grade, text=text))
@@ -57,9 +75,9 @@ def generate(text, grade=2):
 
     data = _parse_json(raw)
     return {
-        "simplified": data.get("simplified", text),
-        "questions": data.get("questions", [])[:3],
-        "story": data.get("story", ""),
+        "simplified": _as_text(data.get("simplified")) or text,
+        "questions": _as_questions(data.get("questions")),
+        "story": _as_text(data.get("story")),
     }
 
 
