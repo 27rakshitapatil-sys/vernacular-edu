@@ -5,6 +5,7 @@ from core import views
 from core import exports
 from core import wertest
 from core import library
+from core import student
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -24,4 +25,6 @@ urlpatterns = [
     path("library/text/<int:n>/", library.text),
     path("library/translate/", library.translate_text),
     path("library/save_pair/", library.save_pair),
+    path("student/", student.home),
+    path("student/<int:pk>/", student.lesson),
     ]

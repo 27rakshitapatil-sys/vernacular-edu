@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ lesson.title }} - VidyaVaani</title>
+  <style>
+    body { margin:0; background:#f5f7ff; color:#23304d; font-family:"Segoe UI",sans-serif; line-height:1.7; }
+    header { background:#5b4bdb; color:#fff; padding:16px; text-align:center; }
+    main { max-width:720px; margin:0 auto; padding:16px; }
+    .card { background:#fff; border-radius:20px; padding:18px; margin-bottom:16px; }
+    .text, li { font-size:21px; white-space:pre-line; }
+    button, a { font-size:17px; border:0; border-radius:999px; padding:8px 18px; background:#5b4bdb; color:#fff; text-decoration:none; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <header><h1>{{ language_name }} · Class {{ lesson.grade }}</h1></header>
+  <main>
+    <p><a href="/student/">← All lessons</a> <button onclick="speechSynthesis.cancel()">Stop</button></p>
+
+    <div class="card">
+      <h2>📖 Lesson</h2>
+      <p class="text" id="lesson">{{ lesson.simplified_text }}</p>
+      <button onclick="speak('lesson')">🔊 Listen</button>
+    </div>
+
+    <div class="card">
+      <h2>❓ Questions</h2>
+      <ul>
+        {% for q in questions %}
+          <li><span id="q{{ forloop.counter }}">{{ q }}</span> <button onclick="speak('q{{ forloop.counter }}')">🔊</button></li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>🌟 Story</h2>
+      <p class="text" id="story">{{ lesson.story }}</p>
+      <button onclick="speak('story')">🔊 Listen</button>
+    </div>
+  </main>
+  <script>
+    function speak(id) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(document.getElementById(id).innerText);
+      u.lang = '{{ speech_lang }}';
+      u.rate = 0.85;
+      speechSynthesis.speak(u);
+    }
+  </script>
+</body>
+</html>
