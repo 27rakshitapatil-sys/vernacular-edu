@@ -1,3 +1,4 @@
+from core import live
 from django.contrib import admin
 from django.urls import path
 from core import pwa
@@ -6,8 +7,10 @@ from core import exports
 from core import wertest
 from core import library
 from core import student
+from core import worksheet
 
 urlpatterns = [
+    path('live/', live.page),
     path('admin/', admin.site.urls),
     path('', views.index, name='index'),
     path('history/', views.history, name='history'),
@@ -27,4 +30,5 @@ urlpatterns = [
     path("library/save_pair/", library.save_pair),
     path("student/", student.home),
     path("student/<int:pk>/", student.lesson),
+    path("worksheet/<int:pk>/", worksheet.page),
     ]

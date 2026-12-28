@@ -16,7 +16,11 @@
 <body>
   <header><h1>{{ language_name }} · Class {{ lesson.grade }}</h1></header>
   <main>
-    <p><a href="/student/">← All lessons</a> <button onclick="speechSynthesis.cancel()">Stop</button></p>
+    <p>
+      <a href="/student/">← All lessons</a>
+      <button onclick="speechSynthesis.cancel()">Stop</button>
+      <a href="/worksheet/{{ lesson.id }}/">📝 Worksheet</a>
+    </p>
 
     <div class="card">
       <h2>📖 Lesson</h2>

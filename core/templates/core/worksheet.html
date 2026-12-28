@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Worksheet - {{ lesson.title }}</title>
+  <style>
+    body { max-width:720px; margin:0 auto; padding:16px; font-family:"Segoe UI",sans-serif; font-size:18px; line-height:1.7; }
+    .line { border-bottom:1px solid #777; height:36px; }
+    table { width:100%; border-collapse:collapse; }
+    td { border:1px solid #777; padding:8px; height:36px; }
+    td:first-child { width:35%; font-size:24px; }
+    .draw { border:2px dashed #777; height:200px; }
+    h2 { font-size:20px; }
+    @media print { button { display:none; } }
+  </style>
+</head>
+<body>
+  <button onclick="window.print()">🖨 Print</button>
+  <p>Name: ____________________ &nbsp; Class: {{ lesson.grade }} &nbsp; Date: __________</p>
+
+  <h2>1. Read</h2>
+  <p style="white-space:pre-line">{{ lesson.simplified_text }}</p>
+
+  <h2>2. My words (read and write)</h2>
+  <table>
+    {% for w in words %}<tr><td>{{ w }}</td><td></td></tr>{% endfor %}
+  </table>
+
+  <h2>3. Answer</h2>
+  {% for q in questions %}
+    <p>{{ q }}</p>
+    <div class="line"></div>
+    <div class="line"></div>
+  {% endfor %}
+
+  <h2>4. Draw what you learned</h2>
+  <div class="draw"></div>
+</body>
+</html>

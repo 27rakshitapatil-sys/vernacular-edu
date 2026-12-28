@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live classroom - VidyaVaani</title>
+  <style>
+  * { box-sizing:border-box; }
+  body { max-width:760px; margin:0 auto; padding:20px 16px; text-align:center; background:#f5f7ff; color:#23304d; font-family:"Nunito","Segoe UI",sans-serif; }
+  a { display:inline-block; background:#fff; color:#5b4bdb; font-weight:700; text-decoration:none; padding:8px 18px; border-radius:999px; box-shadow:0 4px 12px rgba(70,60,160,.12); }
+  h1 { margin:16px 0; padding:32px 16px; border-radius:24px; color:#fff; font-size:32px; background:linear-gradient(120deg,#5b4bdb,#8b5cf6 55%,#ec6aa0); }
+  p:has(select) { display:inline-block; margin:6px; padding:14px 18px; background:#fff; border-radius:18px; font-weight:700; box-shadow:0 8px 24px rgba(70,60,160,.08); }
+  select { font-size:17px; margin-left:8px; padding:8px 12px; border:2px solid #dcd8ff; border-radius:12px; }
+  #talk { display:block; margin:22px auto; width:150px; height:150px; border:0; border-radius:50%; cursor:pointer; color:#fff; font-size:22px; font-weight:800; background:linear-gradient(135deg,#ff8a3d,#ff5c8a); box-shadow:0 0 0 12px rgba(255,92,138,.18); }
+  #talk:hover { filter:brightness(1.07); }
+  #heard, #out { background:#fff; border-radius:20px; padding:18px 22px; box-shadow:0 8px 24px rgba(70,60,160,.08); }
+  #heard { color:#5f6b85; border-left:8px solid #f2761b; }
+  #out { font-size:34px; line-height:1.8; border-left:8px solid #13875a; }
+  #time { display:inline-block; background:#dcf5e6; color:#12663f; font-weight:800; padding:6px 18px; border-radius:999px; }
+  #heard:empty, #out:empty, #time:empty { display:none; }
+</style>
+</head>
+<body>
+  <p><a href="/">Back to dashboard</a></p>
+  <h1>Live classroom</h1>
+  {% csrf_token %}
+  <p>I speak in
+    <select id="source">
+      {% for code, info in languages.items %}<option value="{{ info.1 }}" data-code="{{ code }}" {% if code == "en" %}selected{% endif %}>{{ info.0 }}</option>{% endfor %}
+    </select>
+  </p>
+  <p>Translate to
+    <select id="lang">
+      {% for code, info in languages.items %}<option value="{{ code }}">{{ info.0 }}</option>{% endfor %}
+    </select>
+  </p>
+  <button id="talk">Speak</button>
+  <p id="heard"></p>
+  <p id="out"></p>
+  <p id="time"></p>
+  <script>
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const talk = document.getElementById('talk');
+    const heard = document.getElementById('heard');
+    const out = document.getElementById('out');
+    const timeBox = document.getElementById('time');
+
+    talk.onclick = function () {
+      if (!Rec) { heard.textContent = 'Please use Chrome or Edge.'; return; }
+      const rec = new Rec();
+      const source = document.getElementById('source');
+      rec.lang = source.value;
+      rec.onstart = function () { talk.textContent = 'Listening...'; };
+      rec.onend = function () { talk.textContent = 'Speak'; };
+      rec.onerror = function (e) { heard.textContent = 'Mic error: ' + e.error; };
+      rec.onresult = async function (e) {
+        const text = e.results[0][0].transcript;
+        heard.textContent = text;
+        out.textContent = 'Translating...';
+        timeBox.textContent = '';
+        const body = new FormData();
+        body.append('text', text);
+        body.append('source', source.options[source.selectedIndex].dataset.code);
+        body.append('language', document.getElementById('lang').value);
+        try {
+          const res = await fetch('/live/', { method: 'POST', body: body,
+            headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value } });
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          out.textContent = data.text;
+          timeBox.textContent = 'Translated in ' + data.seconds + ' seconds';
+          const u = new SpeechSynthesisUtterance(data.text);
+          u.lang = data.speech_lang;
+          speechSynthesis.cancel();
+          speechSynthesis.speak(u);
+        } catch (err) {
+          out.textContent = 'Could not translate. Please try again.';
+        }
+      };
+      rec.start();
+    };
+  </script>
+</body>
+</html>
