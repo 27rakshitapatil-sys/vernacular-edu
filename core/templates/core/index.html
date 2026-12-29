@@ -142,6 +142,16 @@
   </header>
 
   <main>
+    <section class="card no-print">
+      <h2>Search the textbook (Class 3 EVS)</h2>
+      <form id="search-form" class="row">
+        <input type="text" id="topic" placeholder="e.g. uses of water" aria-label="Topic" required
+               style="flex:1;min-width:200px;font:inherit;padding:10px 14px;border:2px solid #dcd8ff;border-radius:12px">
+        <button type="submit">Search</button>
+      </form>
+      <p class="hint" id="search-status"></p>
+      <div id="search-results"></div>
+    </section>
     <section class="card input-card">
       <h2><span class="step">1</span>Add your lesson</h2>
       <form method="post" id="lesson-form">
@@ -566,6 +576,48 @@
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(function () {});
     }
+  </script>
+  <script>
+  // ---------- Textbook search on the dashboard ----------
+  (function () {
+    const searchForm = document.getElementById('search-form');
+    const statusEl = document.getElementById('search-status');
+    const list = document.getElementById('search-results');
+
+    searchForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      list.innerHTML = '';
+      statusEl.textContent = 'Searching... the first search takes longer.';
+      const body = new FormData();
+      body.append('topic', document.getElementById('topic').value);
+      body.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+      try {
+        const data = await (await fetch('/search/', { method: 'POST', body: body })).json();
+        if (data.error) { statusEl.textContent = data.error; return; }
+        statusEl.textContent = 'Pick a passage to use as your lesson:';
+        data.results.forEach(function (r) {
+          const item = document.createElement('details');
+          const title = document.createElement('summary');
+          title.textContent = 'PDF page ' + r.page + ': ' + r.text.slice(0, 70) + '...';
+          const text = document.createElement('p');
+          text.textContent = r.text;
+          const use = document.createElement('button');
+          use.type = 'button';
+          use.textContent = 'Use this passage';
+          use.onclick = function () {
+            const box = document.getElementById('text-box');
+            box.value = r.text;
+            box.dispatchEvent(new Event('input'));
+            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          };
+          item.append(title, text, use);
+          list.append(item);
+        });
+      } catch (e) {
+        statusEl.textContent = 'Search failed. Check the terminal.';
+      }
+    });
+  })();
   </script>
 </body>
 </html>
