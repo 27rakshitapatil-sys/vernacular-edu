@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Textbook search - VidyaVaani</title>
+  <style>
+    body { margin:0; background:#f5f7ff; color:#23304d; font-family:"Segoe UI",system-ui,"Noto Sans Kannada",sans-serif; line-height:1.6; }
+    main { max-width:800px; margin:0 auto; padding:20px 16px; }
+    header { background:linear-gradient(120deg,#5b4bdb,#8b5cf6 55%,#ec6aa0); color:#fff; border-radius:20px; padding:22px 24px; }
+    h1 { margin:0; }
+    form { display:flex; gap:10px; margin:18px 0; }
+    input[type=text] { flex:1; min-width:0; font:inherit; padding:12px 14px; border:2px solid #dcd8ff; border-radius:12px; }
+    button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:10px 20px; background:#5b4bdb; color:#fff; cursor:pointer; }
+    .card { background:#fff; border-radius:16px; padding:18px; margin-bottom:14px; box-shadow:0 8px 24px rgba(70,60,160,.08); }
+    a { color:#5b4bdb; font-weight:700; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">&larr; Dashboard</a></p>
+  <header><h1>Textbook search</h1><div>Class 3 EVS: type a topic and make a lesson from the textbook.</div></header>
+  <form id="form">
+    {% csrf_token %}
+    <input type="text" name="topic" placeholder="e.g. uses of water" aria-label="Topic" required>
+    <button type="submit">Search</button>
+  </form>
+  <p id="status"></p>
+  <div id="results"></div>
+</main>
+<script>
+  const form = document.getElementById("form");
+  const status = document.getElementById("status");
+  const results = document.getElementById("results");
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    results.innerHTML = "";
+    status.textContent = "Searching... the first search takes longer.";
+    try {
+      const response = await fetch("/search/", { method: "POST", body: new FormData(form) });
+      const data = await response.json();
+      if (data.error) { status.textContent = data.error; return; }
+      status.textContent = "Closest textbook passages:";
+      data.results.forEach(function (r) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const title = document.createElement("strong");
+        title.textContent = "PDF page " + r.page;
+        const text = document.createElement("p");
+        text.textContent = r.text;
+        const button = document.createElement("button");
+        button.textContent = "Make a lesson from this";
+        button.onclick = function () {
+          localStorage.setItem("libraryText", r.text);
+          location.href = "/";
+        };
+        card.append(title, text, button);
+        results.append(card);
+      });
+    } catch (e) {
+      status.textContent = "Search failed. Check the terminal.";
+    }
+  });
+</script>
+</body>
+</html>

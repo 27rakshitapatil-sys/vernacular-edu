@@ -8,8 +8,10 @@ from core import wertest
 from core import library
 from core import student
 from core import worksheet
+from core import search
 
 urlpatterns = [
+    path('search/', search.page),
     path('live/', live.page),
     path('admin/', admin.site.urls),
     path('', views.index, name='index'),
