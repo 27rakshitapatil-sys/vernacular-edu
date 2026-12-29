@@ -9,9 +9,11 @@ from core import library
 from core import student
 from core import worksheet
 from core import search
+from core import video
 
 urlpatterns = [
     path('search/', search.page),
+    path('video/', video.page),
     path('live/', live.page),
     path('admin/', admin.site.urls),
     path('', views.index, name='index'),

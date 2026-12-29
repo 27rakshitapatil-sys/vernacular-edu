@@ -1,0 +1,77 @@
+"""Teacher video -> captions in the student's language."""
+import os
+
+import requests
+from django.http import JsonResponse
+from django.shortcuts import render
+
+from .live import ALL
+from .services.translate import translate_many
+
+GROQ_AUDIO = "https://api.groq.com/openai/v1/audio/"
+MAX_MB = 25  # limit of the free Groq plan
+TYPES = (".flac", ".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".ogg", ".wav", ".webm")
+
+
+def _listen(video, spoken, target):
+    """Ask Whisper for timed sentences.
+    Same language as the student: write down the words as spoken.
+    Otherwise: get English, which we then translate."""
+    key = os.environ.get("GROQ_API_KEY")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY is missing in .env")
+
+    data = {"model": "whisper-large-v3", "response_format": "verbose_json"}
+    same = spoken == target and target != "en"
+    if same:
+        data["language"] = spoken
+
+    response = requests.post(
+        GROQ_AUDIO + ("transcriptions" if same else "translations"),
+        headers={"Authorization": f"Bearer {key}"},
+        files={"file": (video.name, video.read())},
+        data=data,
+        timeout=300,
+    )
+    if response.status_code != 200:
+        raise RuntimeError(f"Speech service error {response.status_code}: {response.text[:200]}")
+
+    segments = [s for s in response.json().get("segments", [])
+                if s.get("text", "").strip() and s.get("no_speech_prob", 0) < 0.8]
+    return segments, same
+
+
+def page(request):
+    if request.method != "POST":
+        return render(request, "core/video.html", {"languages": ALL})
+
+    video = request.FILES.get("video")
+    target = request.POST.get("language", "kn")
+    spoken = request.POST.get("spoken", "")
+    if not video or target not in ALL:
+        return JsonResponse({"error": "Choose a video first."}, status=400)
+    if not video.name.lower().endswith(TYPES):
+        return JsonResponse({"error": "Use an mp4, webm, mp3, m4a or wav file."}, status=400)
+    if video.size > MAX_MB * 1024 * 1024:
+        return JsonResponse({"error": f"The file is too big. The limit is {MAX_MB} MB."}, status=400)
+
+    try:
+        segments, same = _listen(video, spoken, target)
+        if not segments:
+            return JsonResponse({"error": "No speech was found in this video."}, status=400)
+
+        texts = [s["text"].strip() for s in segments]
+        if not same:
+            done = []
+            for i in range(0, len(texts), 8):  # small batches so nothing times out
+                done += translate_many(texts[i:i + 8], target)
+            texts = done
+
+        return JsonResponse({
+            "cues": [{"start": s["start"], "end": s["end"], "text": t}
+                     for s, t in zip(segments, texts)],
+            "speech_lang": ALL[target][1],
+        })
+    except Exception as e:
+        print(f"[video] {e}")
+        return JsonResponse({"error": str(e)[:200]}, status=503)

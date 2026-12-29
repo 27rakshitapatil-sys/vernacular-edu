@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teacher video - VidyaVaani</title>
+  <style>
+    body { margin:0; background:#f5f7ff; color:#23304d; font-family:"Segoe UI",system-ui,"Noto Sans Kannada",sans-serif; line-height:1.7; }
+    header { background:#5b4bdb; color:#fff; padding:16px; text-align:center; }
+    main { max-width:760px; margin:0 auto; padding:16px; }
+    .card { background:#fff; border-radius:18px; padding:18px; margin-bottom:16px; }
+    label { display:block; margin-bottom:10px; font-weight:700; }
+    select, input { font:inherit; }
+    button { font:inherit; font-weight:700; background:#5b4bdb; color:#fff; border:0; border-radius:12px; padding:10px 22px; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    video { width:100%; border-radius:14px; background:#000; }
+    #caption { min-height:3.4em; font-size:24px; text-align:center; margin:10px 0; }
+    #all p { margin:4px 0; cursor:pointer; }
+    #all p.now { background:#efedff; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <header><h1>Watch in your language</h1></header>
+  <main>
+    <p><a href="/student/">&larr; My lessons</a></p>
+    <form id="form" class="card">
+      {% csrf_token %}
+      <label>Teacher's video (up to 25 MB)
+        <input type="file" name="video" id="file" accept="video/*,audio/*" required></label>
+      <label>Teacher speaks
+        <select name="spoken">
+          {% for code, info in languages.items %}
+            <option value="{{ code }}" {% if code == "en" %}selected{% endif %}>{{ info.0 }}</option>
+          {% endfor %}
+        </select></label>
+      <label>I want it in
+        <select name="language">
+          {% for code, info in languages.items %}
+            <option value="{{ code }}">{{ info.0 }}</option>
+          {% endfor %}
+        </select></label>
+      <button type="submit" id="go">Translate video</button>
+      <p id="status"></p>
+    </form>
+
+    <div class="card" id="player" hidden>
+      <video id="video" controls playsinline></video>
+      <div id="caption"></div>
+      <label><input type="checkbox" id="voice" checked> Speak it in my language (lowers the teacher's voice)</label>
+      <div id="all"></div>
+    </div>
+  </main>
+<script>
+  const form = document.getElementById("form");
+  const video = document.getElementById("video");
+  const caption = document.getElementById("caption");
+  const statusEl = document.getElementById("status");
+  const voice = document.getElementById("voice");
+  const list = document.getElementById("all");
+  const go = document.getElementById("go");
+  let cues = [], current = -1, lang = "en-IN", waiting = null, speaking = false;
+
+  function say(text) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    speaking = true;
+    u.onend = u.onerror = function (e) {
+      if (e.error === "canceled" || e.error === "interrupted") return;
+      speaking = false;
+      if (waiting !== null) {          // the video was paused so the voice could catch up
+        const next = waiting;
+        waiting = null;
+        say(next);
+        video.play();
+      }
+    };
+    speechSynthesis.speak(u);
+  }
+
+  function stopVoice() {
+    speaking = false;
+    waiting = null;
+    speechSynthesis.cancel();
+  }
+
+  video.addEventListener("timeupdate", function () {
+    video.volume = voice.checked ? 0.15 : 1;
+    const i = cues.findIndex(c => video.currentTime >= c.start && video.currentTime < c.end);
+    if (i === -1 || i === current) return;
+    current = i;
+    caption.textContent = cues[i].text;
+    Array.from(list.children).forEach((p, n) => p.classList.toggle("now", n === i));
+    if (!voice.checked) return;
+    if (speaking) { waiting = cues[i].text; video.pause(); }
+    else say(cues[i].text);
+  });
+  video.addEventListener("seeking", function () { current = -1; stopVoice(); });
+  voice.addEventListener("change", function () { if (!voice.checked) { stopVoice(); video.volume = 1; } });
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const file = document.getElementById("file").files[0];
+    if (file.size > 25 * 1024 * 1024) { statusEl.textContent = "The file is too big. The limit is 25 MB."; return; }
+    go.disabled = true;
+    stopVoice();
+    statusEl.textContent = "Listening and translating... this can take a few minutes.";
+    try {
+      const data = await (await fetch("/video/", { method: "POST", body: new FormData(form) })).json();
+      if (data.error) { statusEl.textContent = data.error; return; }
+      cues = data.cues;
+      lang = data.speech_lang;
+      current = -1;
+      list.innerHTML = "";
+      cues.forEach(function (c) {
+        const p = document.createElement("p");
+        p.textContent = c.text;
+        p.onclick = function () { video.currentTime = c.start; video.play(); };
+        list.append(p);
+      });
+      video.src = URL.createObjectURL(file);
+      document.getElementById("player").hidden = false;
+      statusEl.textContent = "Ready. Press play.";
+    } catch (e) {
+      statusEl.textContent = "Something went wrong. Check the terminal.";
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
