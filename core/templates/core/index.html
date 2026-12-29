@@ -145,7 +145,7 @@
     <section class="card no-print">
       <h2>Search the textbook (Class 3 EVS)</h2>
       <form id="search-form" class="row">
-        <input type="text" id="topic" placeholder="e.g. uses of water" aria-label="Topic" required
+        <input type="text" id="topic" placeholder="e.g. lesson 2, or uses of water" aria-label="Topic" required
                style="flex:1;min-width:200px;font:inherit;padding:10px 14px;border:2px solid #dcd8ff;border-radius:12px">
         <button type="submit">Search</button>
       </form>
@@ -598,9 +598,11 @@
         data.results.forEach(function (r) {
           const item = document.createElement('details');
           const title = document.createElement('summary');
-          title.textContent = 'PDF page ' + r.page + ': ' + r.text.slice(0, 70) + '...';
+          title.textContent = r.title || ('PDF page ' + r.page + ': ' + r.text.slice(0, 70) + '...');
+          item.open = !!r.title;   // a whole lesson is shown straight away
           const text = document.createElement('p');
           text.textContent = r.text;
+          text.style.whiteSpace = 'pre-line';
           const use = document.createElement('button');
           use.type = 'button';
           use.textContent = 'Use this passage';
