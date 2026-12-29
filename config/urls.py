@@ -14,6 +14,8 @@ from core import video
 urlpatterns = [
     path('search/', search.page),
     path('video/', video.page),
+    path('video/<int:pk>/', video.saved),
+    path('video/<int:pk>/file/', video.saved_file),
     path('live/', live.page),
     path('admin/', admin.site.urls),
     path('', views.index, name='index'),

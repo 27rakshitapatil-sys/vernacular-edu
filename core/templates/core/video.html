@@ -22,7 +22,7 @@
 <body>
   <header><h1>Watch in your language</h1></header>
   <main>
-    <p><a href="/student/">&larr; My lessons</a></p>
+    <p><a href="/student/">&larr; My lessons</a> &nbsp; <a href="/history/">Past lessons</a></p>
     <form id="form" class="card">
       {% csrf_token %}
       <label>Teacher's video (up to 25 MB)
@@ -51,6 +51,7 @@
       <div id="all"></div>
     </div>
   </main>
+{% if saved %}{{ saved|json_script:"saved" }}{% endif %}
 <script>
   const form = document.getElementById("form");
   const video = document.getElementById("video");
@@ -158,32 +159,57 @@
     try {
       const data = await (await fetch("/video/", { method: "POST", body: new FormData(form) })).json();
       if (data.error) { statusEl.textContent = data.error; return; }
-      cues = data.cues;
-      lang = data.speech_lang;
-      dubbed = form.spoken.value !== form.language.value;   // same language: keep the teacher's voice
-      current = -1;
-      list.innerHTML = "";
-      cues.forEach(function (c) {
-        const p = document.createElement("p");
-        p.textContent = c.text;
-        p.onclick = function () { video.currentTime = c.start; video.play(); };
-        list.append(p);
-      });
-      let note = "Ready. Press play.";
-      if (dubbed) {
-        try { await makeClips(); }
-        catch (e) { dubbed = false; note = "Captions are ready, but the voice could not be made. Check the terminal."; }
-      }
-      video.src = URL.createObjectURL(file);
-      video.muted = false;
-      document.getElementById("player").hidden = false;
-      statusEl.textContent = note;
+      await showResult(data, file, form.spoken.value, form.language.value);
     } catch (e) {
       statusEl.textContent = "Something went wrong. Check the terminal.";
     } finally {
       go.disabled = false;
     }
   });
+
+  // Put a translation on the screen (a new one, or one saved earlier)
+  async function showResult(data, file, spoken, target) {
+    cues = data.cues;
+    lang = data.speech_lang;
+    dubbed = spoken !== target;          // same language: keep the teacher's voice
+    current = -1;
+    list.innerHTML = "";
+    cues.forEach(function (c) {
+      const p = document.createElement("p");
+      p.textContent = c.text;
+      p.onclick = function () { video.currentTime = c.start; video.play(); };
+      list.append(p);
+    });
+    let note = "Ready. Press play.";
+    if (dubbed) {
+      try { await makeClips(); }
+      catch (e) { dubbed = false; note = "Captions are ready, but the voice could not be made. Check the terminal."; }
+    }
+    video.src = URL.createObjectURL(file);
+    video.muted = false;
+    document.getElementById("player").hidden = false;
+    statusEl.textContent = note;
+  }
+
+  async function openSaved() {
+    const tag = document.getElementById("saved");
+    if (!tag) return;
+    const item = JSON.parse(tag.textContent);
+    form.spoken.value = item.spoken;
+    form.language.value = item.language;
+    go.disabled = true;
+    statusEl.textContent = "Opening " + item.title + "...";
+    try {
+      const response = await fetch(item.file);
+      if (!response.ok) throw new Error("missing");
+      await showResult(item, await response.blob(), item.spoken, item.language);
+    } catch (e) {
+      statusEl.textContent = "Could not open this saved video.";
+    } finally {
+      go.disabled = false;
+    }
+  }
+  openSaved();
 
   // ---------- Download: play once and record the picture, captions and new voice ----------
   function wrap(ctx, text, maxWidth) {

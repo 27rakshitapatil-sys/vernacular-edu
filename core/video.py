@@ -1,12 +1,14 @@
 """Teacher video -> captions and voice in the student's language."""
 import asyncio
+import json
 import os
 
 import requests
-from django.http import HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, render
 
 from .live import ALL
+from .models import TeacherVideo
 from .services.translate import translate_many
 
 GROQ_AUDIO = "https://api.groq.com/openai/v1/audio/"
@@ -101,11 +103,35 @@ def page(request):
                 done += translate_many(texts[i:i + 8], target)
             texts = done
 
-        return JsonResponse({
-            "cues": [{"start": s["start"], "end": s["end"], "text": t}
-                     for s, t in zip(segments, texts)],
-            "speech_lang": ALL[target][1],
-        })
+        cues = [{"start": s["start"], "end": s["end"], "text": t}
+                for s, t in zip(segments, texts)]
+
+        video.seek(0)  # it was already read once for the speech service
+        item = TeacherVideo.objects.create(
+            title=video.name[:200], language=target, spoken=spoken,
+            cues_json=json.dumps(cues, ensure_ascii=False), file=video,
+        )
+        return JsonResponse({"id": item.id, "cues": cues, "speech_lang": ALL[target][1]})
     except Exception as e:
         print(f"[video] {e}")
         return JsonResponse({"error": str(e)[:200]}, status=503)
+
+def saved(request, pk):
+    """Open a video translated earlier (from Past lessons)."""
+    item = get_object_or_404(TeacherVideo, pk=pk)
+    return render(request, "core/video.html", {"languages": ALL, "saved": {
+        "title": item.title,
+        "language": item.language,
+        "spoken": item.spoken,
+        "cues": json.loads(item.cues_json),
+        "speech_lang": ALL[item.language][1],
+        "file": f"/video/{item.id}/file/",
+    }})
+
+
+def saved_file(request, pk):
+    item = get_object_or_404(TeacherVideo, pk=pk)
+    try:
+        return FileResponse(item.file.open("rb"))
+    except FileNotFoundError:
+        raise Http404("The video file is missing from the media folder.")

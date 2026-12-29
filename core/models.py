@@ -1,4 +1,6 @@
 import json
+from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.db import models
 
 
@@ -75,3 +77,22 @@ class Correction(models.Model):
 
     def __str__(self):
         return f"{self.english[:50]} ({self.language})"
+
+def video_storage():
+    """Videos are kept in the project's media folder (not uploaded to GitHub)."""
+    return FileSystemStorage(location=settings.BASE_DIR / "media")
+
+
+class TeacherVideo(models.Model):
+    title = models.CharField(max_length=200)
+    language = models.CharField(max_length=10)  # student's language
+    spoken = models.CharField(max_length=10)    # teacher's language
+    cues_json = models.TextField()              # translated captions with times
+    file = models.FileField(upload_to="videos/", storage=video_storage)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} ({self.language})"

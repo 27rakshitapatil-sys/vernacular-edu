@@ -156,6 +156,20 @@
   </header>
 
   <main>
+    {% if videos %}
+      <section class="card">
+        <h2>🎬 Translated videos</h2>
+        {% for v in videos %}
+          <div class="lesson-head" style="margin-top:12px">
+            <div>
+              <strong>{{ v.title }}</strong>
+              <div class="meta"><span>{{ v.language }} · {{ v.created_at|date:"d M Y, h:i A" }}</span></div>
+            </div>
+            <a class="btn" href="/video/{{ v.id }}/">Watch</a>
+          </div>
+        {% endfor %}
+      </section>
+    {% endif %}
     <div class="filters">
       <input type="search" id="search" placeholder="Search lessons" aria-label="Search lessons">
       <select id="status" aria-label="Filter by status">

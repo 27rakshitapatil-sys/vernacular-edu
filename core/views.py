@@ -6,7 +6,7 @@ from django.db.models import Count, Avg
 from .languages import LANGUAGES
 from .services.translate import translate_many, to_english
 from .services.pedagogy import generate, simplify, make_questions, make_story
-from .models import Lesson
+from .models import Lesson, TeacherVideo
 from .services import memory
 
 
@@ -55,7 +55,8 @@ def index(request):
 
 def history(request):
     lessons = Lesson.objects.all()[:50]
-    return render(request, "core/history.html", {"lessons": lessons})
+    videos = TeacherVideo.objects.all()[:50]
+    return render(request, "core/history.html", {"lessons": lessons, "videos": videos})
 
 
 @require_POST
