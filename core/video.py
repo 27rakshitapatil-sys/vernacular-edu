@@ -1,8 +1,9 @@
-"""Teacher video -> captions in the student's language."""
+"""Teacher video -> captions and voice in the student's language."""
+import asyncio
 import os
 
 import requests
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 
 from .live import ALL
@@ -41,9 +42,42 @@ def _listen(video, spoken, target):
     return segments, same
 
 
+# Free Microsoft voices used by the edge-tts package
+VOICES = {
+    "en": "en-IN-NeerjaNeural", "kn": "kn-IN-SapnaNeural", "hi": "hi-IN-SwaraNeural",
+    "mr": "mr-IN-AarohiNeural", "ta": "ta-IN-PallaviNeural", "te": "te-IN-ShrutiNeural",
+}
+
+
+async def _speech(text, voice):
+    import edge_tts
+    audio = bytearray()
+    async for chunk in edge_tts.Communicate(text, voice).stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+    return bytes(audio)
+
+
+def _say(text, target):
+    """One translated sentence as an mp3 clip."""
+    try:
+        audio = asyncio.run(_speech(text[:1000], VOICES[target]))
+        return HttpResponse(audio, content_type="audio/mpeg")
+    except Exception as e:
+        print(f"[voice] {e}")
+        return JsonResponse({"error": str(e)[:200]}, status=503)
+
+
 def page(request):
     if request.method != "POST":
         return render(request, "core/video.html", {"languages": ALL})
+
+    say = request.POST.get("say", "").strip()
+    if say:
+        language = request.POST.get("language", "kn")
+        if language not in VOICES:
+            return JsonResponse({"error": "Unsupported language."}, status=400)
+        return _say(say, language)
 
     video = request.FILES.get("video")
     target = request.POST.get("language", "kn")

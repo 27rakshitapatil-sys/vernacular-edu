@@ -46,7 +46,8 @@
     <div class="card" id="player" hidden>
       <video id="video" controls playsinline></video>
       <div id="caption"></div>
-      <label><input type="checkbox" id="voice" checked> Speak it in my language (lowers the teacher's voice)</label>
+      <label><input type="checkbox" id="voice" checked> Speak it in my language (the teacher's voice is switched off)</label>
+      <p><button type="button" id="save">⬇ Download video in my language</button> <span id="save-status"></span></p>
       <div id="all"></div>
     </div>
   </main>
@@ -58,57 +59,108 @@
   const voice = document.getElementById("voice");
   const list = document.getElementById("all");
   const go = document.getElementById("go");
-  let cues = [], current = -1, lang = "en-IN", waiting = null, speaking = false;
+  const save = document.getElementById("save");
+  const saveStatus = document.getElementById("save-status");
 
-  function say(text) {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    speaking = true;
-    u.onend = u.onerror = function (e) {
-      if (e.error === "canceled" || e.error === "interrupted") return;
-      speaking = false;
-      if (waiting !== null) {          // the video was paused so the voice could catch up
-        const next = waiting;
-        waiting = null;
-        say(next);
-        video.play();
-      }
-    };
-    speechSynthesis.speak(u);
+  let cues = [], clips = [], lang = "en-IN", dubbed = false;
+  let current = -1;       // sentence now on screen
+  let source = null;      // clip now playing
+  let waiting = null;     // sentence waiting for the clip before it to finish
+  let audio = null, speaker = null;
+  let recording = null;
+
+  function setupAudio() {
+    if (!audio) {
+      audio = new AudioContext();
+      speaker = audio.createGain();
+      speaker.connect(audio.destination);
+    }
+    audio.resume();
   }
 
-  function stopVoice() {
-    speaking = false;
-    waiting = null;
-    speechSynthesis.cancel();
-  }
+  function useVoice() { return dubbed && voice.checked; }
 
-  video.addEventListener("timeupdate", function () {
-    video.volume = voice.checked ? 0.15 : 1;
-    const i = cues.findIndex(c => video.currentTime >= c.start && video.currentTime < c.end);
-    if (i === -1 || i === current) return;
+  function show(i) {
     current = i;
     caption.textContent = cues[i].text;
     Array.from(list.children).forEach((p, n) => p.classList.toggle("now", n === i));
-    if (!voice.checked) return;
-    if (speaking) { waiting = cues[i].text; video.pause(); }
-    else say(cues[i].text);
+  }
+
+  function playClip(i) {
+    show(i);
+    if (!clips[i]) return;
+    const node = audio.createBufferSource();
+    node.buffer = clips[i];
+    node.connect(speaker);
+    node.onended = function () {
+      if (source !== node) return;
+      source = null;
+      if (waiting !== null) {          // the picture was paused so the voice could catch up
+        const next = waiting;
+        waiting = null;
+        playClip(next);
+        video.play();
+      } else if (video.ended) {
+        stopRecording();
+      }
+    };
+    source = node;
+    node.start();
+  }
+
+  function stopVoice() {
+    waiting = null;
+    if (source) { const old = source; source = null; old.stop(); }
+  }
+
+  setInterval(function () {
+    video.muted = useVoice();
+    if (video.paused) return;
+    const i = cues.findIndex(c => video.currentTime >= c.start && video.currentTime < c.end);
+    if (i === -1 || i === current || i === waiting) return;
+    if (!useVoice()) { show(i); return; }
+    if (source) { waiting = i; video.pause(); }
+    else playClip(i);
+  }, 50);
+
+  video.addEventListener("play", function () { if (dubbed) setupAudio(); });
+  video.addEventListener("pause", function () {
+    if (audio && waiting === null && !video.ended) audio.suspend();   // the student pressed pause
   });
   video.addEventListener("seeking", function () { current = -1; stopVoice(); });
-  voice.addEventListener("change", function () { if (!voice.checked) { stopVoice(); video.volume = 1; } });
+  video.addEventListener("ended", function () { if (!source) stopRecording(); });
+  voice.addEventListener("change", function () { if (!voice.checked) stopVoice(); });
+
+  async function makeClips() {
+    clips = [];
+    setupAudio();
+    for (let i = 0; i < cues.length; i++) {
+      statusEl.textContent = "Making the voice: " + (i + 1) + " of " + cues.length;
+      const body = new FormData();
+      body.append("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
+      body.append("language", form.language.value);
+      body.append("say", cues[i].text);
+      const response = await fetch("/video/", { method: "POST", body: body });
+      if (!response.ok) throw new Error("voice");
+      clips.push(await audio.decodeAudioData(await response.arrayBuffer()));
+    }
+  }
 
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     const file = document.getElementById("file").files[0];
     if (file.size > 25 * 1024 * 1024) { statusEl.textContent = "The file is too big. The limit is 25 MB."; return; }
     go.disabled = true;
+    video.pause();
     stopVoice();
+    document.getElementById("player").hidden = true;
     statusEl.textContent = "Listening and translating... this can take a few minutes.";
     try {
       const data = await (await fetch("/video/", { method: "POST", body: new FormData(form) })).json();
       if (data.error) { statusEl.textContent = data.error; return; }
       cues = data.cues;
       lang = data.speech_lang;
+      dubbed = form.spoken.value !== form.language.value;   // same language: keep the teacher's voice
       current = -1;
       list.innerHTML = "";
       cues.forEach(function (c) {
@@ -117,13 +169,132 @@
         p.onclick = function () { video.currentTime = c.start; video.play(); };
         list.append(p);
       });
+      let note = "Ready. Press play.";
+      if (dubbed) {
+        try { await makeClips(); }
+        catch (e) { dubbed = false; note = "Captions are ready, but the voice could not be made. Check the terminal."; }
+      }
       video.src = URL.createObjectURL(file);
+      video.muted = false;
       document.getElementById("player").hidden = false;
-      statusEl.textContent = "Ready. Press play.";
+      statusEl.textContent = note;
     } catch (e) {
       statusEl.textContent = "Something went wrong. Check the terminal.";
     } finally {
       go.disabled = false;
+    }
+  });
+
+  // ---------- Download: play once and record the picture, captions and new voice ----------
+  function wrap(ctx, text, maxWidth) {
+    const lines = [];
+    let line = "";
+    text.split(/\s+/).forEach(function (word) {
+      const test = line ? line + " " + word : word;
+      if (line && ctx.measureText(test).width > maxWidth) { lines.push(line); line = word; }
+      else line = test;
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function draw(canvas, ctx) {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (video.videoWidth) ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (current < 0) return;
+    const size = Math.max(16, Math.round(Math.min(canvas.width, canvas.height) / 18));
+    ctx.font = "600 " + size + "px 'Noto Sans Kannada','Nirmala UI',sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const lines = wrap(ctx, cues[current].text, canvas.width * 0.9);
+    const height = size * 1.5;
+    const top = canvas.height - lines.length * height - size;
+    ctx.fillStyle = "rgba(0,0,0,.65)";
+    ctx.fillRect(0, top - size * 0.25, canvas.width, lines.length * height + size * 0.5);
+    ctx.fillStyle = "#fff";
+    lines.forEach((l, i) => ctx.fillText(l, canvas.width / 2, top + i * height + height / 2));
+  }
+
+  function stopRecording() {
+    if (recording && recording.recorder.state !== "inactive") recording.recorder.stop();
+  }
+
+  function finish(message) {
+    recording = null;
+    video.controls = true;
+    save.disabled = go.disabled = voice.disabled = false;
+    saveStatus.textContent = message;
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (!recording) return;
+    if (document.hidden) { video.pause(); if (audio) audio.suspend(); recording.recorder.pause(); }
+    else {
+      recording.recorder.resume();
+      if (audio) audio.resume();
+      if (waiting === null && !video.ended) video.play();
+    }
+  });
+
+  save.addEventListener("click", async function () {
+    if (!window.MediaRecorder || !video.captureStream) {
+      saveStatus.textContent = "Please use Edge or Chrome to download.";
+      return;
+    }
+    const scale = Math.min(1, 1280 / Math.max(video.videoWidth || 640, video.videoHeight || 360));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round((video.videoWidth || 640) * scale);
+    canvas.height = Math.round((video.videoHeight || 360) * scale);
+    const ctx = canvas.getContext("2d");
+
+    save.disabled = go.disabled = voice.disabled = true;
+    if (dubbed) { voice.checked = true; setupAudio(); }
+    video.pause();
+    video.controls = false;
+    video.muted = dubbed;
+    video.volume = 1;
+    if (video.currentTime > 0) {
+      await new Promise(done => { video.addEventListener("seeked", done, { once: true }); video.currentTime = 0; });
+    }
+    stopVoice();
+    current = -1;
+
+    try {
+      const stream = canvas.captureStream(30);
+      let dest = null;
+      if (dubbed) {                       // record the new voice, not the teacher's
+        dest = audio.createMediaStreamDestination();
+        speaker.connect(dest);
+        dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      }
+      await video.play();
+      if (!dubbed) video.captureStream().getAudioTracks().forEach(t => stream.addTrack(t));
+      draw(canvas, ctx);
+
+      const type = ["video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp8,opus", "video/webm"]
+        .find(t => MediaRecorder.isTypeSupported(t));
+      const recorder = new MediaRecorder(stream, { mimeType: type });
+      const parts = [];
+      recorder.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+      const timer = setInterval(function () {
+        draw(canvas, ctx);
+        saveStatus.textContent = "Making your video... " + Math.floor(video.currentTime) + " seconds done. Keep this tab open.";
+      }, 33);
+      recorder.onstop = function () {
+        clearInterval(timer);
+        if (dest) speaker.disconnect(dest);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob(parts, { type: type }));
+        link.download = "lesson-" + lang + (type.startsWith("video/mp4") ? ".mp4" : ".webm");
+        link.click();
+        finish("Done. Look in your Downloads folder.");
+      };
+      recording = { recorder: recorder };
+      recorder.start(1000);
+    } catch (e) {
+      console.error(e);
+      finish("Could not make the video. Please use Edge or Chrome.");
     }
   });
 </script>
