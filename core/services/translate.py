@@ -28,6 +28,27 @@ def _chunks(text, limit=400):
     return parts or [text]
 
 
+def _indictrans_many(texts, target):
+    """Local IndicTrans2 server. Raises an error if it is off, so the next service runs."""
+    import requests
+
+    # the model works best one sentence at a time
+    layout = [[re.split(r"(?<=[.!?])\s+", line.strip()) if line.strip() else []
+               for line in t.split("\n")] for t in texts]
+    sentences = [s for t in layout for line in t for s in line]
+    if not sentences:
+        return list(texts)
+
+    response = requests.post("http://127.0.0.1:8001",
+                             json={"texts": sentences, "target": target},
+                             timeout=(1, 120))
+    response.raise_for_status()
+    done = iter(response.json()["translations"])
+
+    return ["\n".join(" ".join(next(done) for _ in line) for line in t)
+            for t in layout]
+
+
 def _google_many(texts, target):
     global _google_blocked_until
     if time.time() < _google_blocked_until:
@@ -89,7 +110,7 @@ def _gemini_many(texts, target):
 
 
 def translate_many(texts, target):
-    """Translate a list of English texts into kn/hi/mr/ta/te. Tries 3 services in order.
+    """Translate a list of English texts into kn/hi/mr/ta/te. Tries 4 services in order.
     Curriculum glossary terms are protected before translation and restored after."""
     if target == "en":
         return list(texts)
@@ -101,11 +122,19 @@ def translate_many(texts, target):
         protected.append(p)
         mappings.append(m)
 
-    for name, func in (("google", _google_many),
+    for name, func in (("indictrans2", _indictrans_many),
+                       ("google", _google_many),
                        ("mymemory", _mymemory_many),
                        ("gemini", _gemini_many)):
         try:
-            result = func(list(protected), target)
+            # IndicTrans2 spells out the QZ codes, so it gets the original English
+            send = texts if name == "indictrans2" else protected
+            result = func(list(send), target)
+            if name == "indictrans2":
+                # if it did not use our curriculum word, fall back to the online services
+                for r, m in zip(result, mappings):
+                    if any(word not in r for word in m.values()):
+                        raise ValueError("glossary word missing")
             print(f"[translate] {len(texts)} pieces -> {target} via {name}")
             # restore glossary terms and remove stray-script characters
             final = []
