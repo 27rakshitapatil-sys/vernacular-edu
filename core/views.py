@@ -7,6 +7,7 @@ from .languages import LANGUAGES
 from .services.translate import translate_many, to_english
 from .services.pedagogy import generate, simplify, make_questions, make_story
 from .models import Lesson
+from .services import memory
 
 
 def index(request):
@@ -121,6 +122,27 @@ def save(request):
     )
     return JsonResponse({"ok": True, "id": lesson.id})
 
+def remember_fixes(lesson, simplified, questions, story):
+    """Call before the lesson is overwritten: compares old text with the teacher's."""
+    english = lesson.english  # English version saved with the lesson
+
+    def text_of(value):
+        if isinstance(value, list):
+            return " ".join(value)
+        return value or ""
+
+    lang = lesson.language
+    memory.learn(text_of(english.get("lesson")), lesson.simplified_text, simplified, lang)
+    memory.learn(text_of(english.get("story")), lesson.story, story, lang)
+
+    en_q = english.get("questions") or []
+    old_q = [q for q in lesson.questions.splitlines() if q.strip()]
+    new_q = [q for q in questions.splitlines() if q.strip()]
+    if isinstance(en_q, list) and len(en_q) == len(old_q) == len(new_q):
+        for e, old, new in zip(en_q, old_q, new_q):
+            memory.learn(e, old, new, lang)
+
+
 def review(request, pk):
     """Teacher reviews one lesson: approve, edit, or flag."""
     lesson = get_object_or_404(Lesson, pk=pk)
@@ -134,6 +156,9 @@ def review(request, pk):
         changed = (new_simplified != lesson.simplified_text.strip()
                    or new_questions != lesson.questions.strip()
                    or new_story != lesson.story.strip())
+
+        if action != "flag" and changed:
+            remember_fixes(lesson, new_simplified, new_questions, new_story)
 
         lesson.simplified_text = new_simplified
         lesson.questions = new_questions

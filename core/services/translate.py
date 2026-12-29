@@ -110,11 +110,16 @@ def _gemini_many(texts, target):
 
 
 def translate_many(texts, target):
-    """Translate a list of English texts into kn/hi/mr/ta/te. Tries 4 services in order.
-    Curriculum glossary terms are protected before translation and restored after."""
+    """Translate English texts, using the teacher's saved fixes first."""
     if target == "en":
         return list(texts)
+    from .memory import translate_with_memory
+    return translate_with_memory(list(texts), target, _translate_new)
 
+
+def _translate_new(texts, target):
+    """Translate a list of English texts into kn/hi/mr/ta/te. Tries 4 services in order.
+    Curriculum glossary terms are protected before translation and restored after."""
     # protect glossary terms
     protected, mappings = [], []
     for t in texts:

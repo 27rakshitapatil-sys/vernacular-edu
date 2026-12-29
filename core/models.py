@@ -60,3 +60,18 @@ class GlossaryTerm(models.Model):
 
     def __str__(self):
         return self.english
+
+class Correction(models.Model):
+    """A sentence the teacher fixed. Used again instead of machine translation."""
+    english = models.TextField()
+    language = models.CharField(max_length=10)
+    corrected = models.TextField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["english", "language"], name="one_fix_per_sentence"),
+        ]
+
+    def __str__(self):
+        return f"{self.english[:50]} ({self.language})"
