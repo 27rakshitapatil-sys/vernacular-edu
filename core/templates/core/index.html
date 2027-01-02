@@ -172,6 +172,17 @@
   .wave path { fill:#dff1ff; }
   @media print { body { background:#fff !important; } .page { padding:0; } .page::after { display:none; } }
 </style>
+<style id="card-colours">
+  @media screen {
+    main section.card:has(#search-form) { background:#fff1c9 !important; border:2px solid #ffd76a !important; }
+    main section.card.input-card { background:#dfeeff !important; border:2px solid #a9cdfa !important; }
+    main .card:has(a[href="/video/"]) { background:#ece5ff !important; border:2px solid #c7b6fb !important; }
+    .input-card .tool { background:#ffe2c7 !important; }
+    .input-card .tool + .tool { background:#d4f3e1 !important; }
+    .input-card textarea, #topic { background:#fff !important; }
+    .input-card .generate-row { border-top-color:#a9cdfa !important; }
+  }
+</style>
 </head>
 <body>
   <div class="vv-bar no-print"><a class="vv-brand" href="/">🦉 VidyaVaani</a><div class="vv-links"><a href="/" class="on">🏠 Home</a><a href="/student/">🎒 My lessons</a><a href="/library/">📚 Textbooks</a><a href="/live/">🎤 Live class</a><a href="/video/">🎬 Videos</a><a href="/history/">⭐ Past lessons</a><a href="/evaluation/">📊 Evaluation</a></div></div>
