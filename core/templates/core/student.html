@@ -45,6 +45,31 @@
   main > a.card[href="/video/"] { background:#fff3d6; text-align:center; }
   select { border:2px solid #4b4fc4; border-radius:999px !important; }
 </style>
+<style id="home-background">
+  html { background:#eaf6ff; }
+  body { background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22420%22%20height%3D%22420%22%3E%3Cg%20opacity%3D%22.22%22%3E%3Ctext%20x%3D%2230%22%20y%3D%2270%22%20font-size%3D%2238%22%20transform%3D%22rotate%28-15%2030%2070%29%22%3E%E2%9C%8F%EF%B8%8F%3C/text%3E%3Ctext%20x%3D%22230%22%20y%3D%2250%22%20font-size%3D%2234%22%20transform%3D%22rotate%2810%20230%2050%29%22%3E%E2%AD%90%3C/text%3E%3Ctext%20x%3D%22340%22%20y%3D%22150%22%20font-size%3D%2240%22%20transform%3D%22rotate%2812%20340%20150%29%22%3E%F0%9F%93%9A%3C/text%3E%3Ctext%20x%3D%22120%22%20y%3D%22180%22%20font-size%3D%2234%22%20transform%3D%22rotate%28-10%20120%20180%29%22%3E%F0%9F%A6%8B%3C/text%3E%3Ctext%20x%3D%2240%22%20y%3D%22310%22%20font-size%3D%2238%22%20transform%3D%22rotate%288%2040%20310%29%22%3E%F0%9F%8D%8E%3C/text%3E%3Ctext%20x%3D%22240%22%20y%3D%22280%22%20font-size%3D%2236%22%20transform%3D%22rotate%28-12%20240%20280%29%22%3E%F0%9F%8E%A8%3C/text%3E%3Ctext%20x%3D%22150%22%20y%3D%22390%22%20font-size%3D%2232%22%20transform%3D%22rotate%286%20150%20390%29%22%3E%F0%9F%94%A4%3C/text%3E%3Ctext%20x%3D%22350%22%20y%3D%22380%22%20font-size%3D%2234%22%20transform%3D%22rotate%280%20350%20380%29%22%3E%F0%9F%8C%88%3C/text%3E%3C/g%3E%3C/svg%3E"), linear-gradient(180deg,#dff1ff 0%,#fff6dc 55%,#ffeef4 100%) !important; }
+  .learn { padding-bottom:6px; }
+  .learn h2 { display:inline-block; background:#fff; border-radius:999px; padding:4px 28px; box-shadow:0 8px 20px rgba(22,25,110,.10); }
+  .card, .tile { background:#fff !important; box-shadow:0 10px 26px rgba(22,25,110,.10); }
+  .grades button { background:#fff; }
+  .grades button.on { background:#16196e !important; }
+  .page { padding-bottom:160px; position:relative; }
+  .page::after { content:""; position:absolute; left:0; right:0; bottom:0; height:160px; background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201200%20160%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2090C220%2020%20420%2040%20620%2095S1000%2030%201200%2070V160H0z%22%20fill%3D%22%23b9e8a4%22/%3E%3Cpath%20d%3D%22M0%20130C260%2070%20480%20150%20760%20115S1060%2090%201200%20125V160H0z%22%20fill%3D%22%238fd47a%22/%3E%3C/svg%3E") no-repeat; background-size:100% 100%; }
+  .wave path { fill:#dff1ff; }
+  @media print { body { background:#fff !important; } .page { padding:0; } .page::after { display:none; } }
+</style><style id="lessons-style">
+  html { background:#eaf6ff; }
+  body { min-height:100vh; }
+  body > header::after { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 2C25 12 60 10 100 3V10H0z' fill='%23dff1ff'/%3E%3C/svg%3E") !important; }
+  main { padding-bottom:40px !important; position:relative; }
+  main > a.card[href^="/student/"]::before { content:none !important; display:none !important; }
+  main > a.card[href^="/student/"] { display:flex !important; flex-direction:column; justify-content:space-between; min-height:120px; padding:18px 20px !important; background:#dfeeff !important; border:2px solid #a9cdfa !important; }
+  main > a.card[href^="/student/"]:nth-of-type(3n) { background:#d9f4e5 !important; border-color:#9fdcbc !important; }
+  main > a.card[href^="/student/"]:nth-of-type(3n+1) { background:#ece5ff !important; border-color:#c7b6fb !important; }
+  main > a.card[href^="/student/"] h2 { font-size:18px; margin:0 0 16px; color:#0a0e4a; }
+  main > a.card[href^="/student/"] span { align-self:flex-start; background:#fff; color:#34389e; border-radius:999px; padding:4px 14px; }
+  main > a.card[href="/video/"] { background:#fff1c9 !important; border:2px solid #ffd76a !important; }
+</style>
 </head>
 <body>
 <div class="vv-bar no-print"><a class="vv-brand" href="/">🦉 VidyaVaani</a><div class="vv-links"><a href="/">🏠 Home</a><a href="/student/" class="on">🎒 My lessons</a><a href="/library/">📚 Textbooks</a><a href="/live/">🎤 Live class</a><a href="/video/">🎬 Videos</a></div></div>
