@@ -9,6 +9,8 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import UserCreationForm
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
+from django.utils.cache import add_never_cache_headers
+from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -17,6 +19,8 @@ PUBLIC = ("/login/", "/signup/", "/admin/", "/static/", "/manifest.json", "/sw.j
 # Pages a student can open. Everything else is for teachers only.
 STUDENT = ("/student/", "/worksheet/", "/live/", "/video/", "/library/", "/search/", "/logout/")
 TEACHER_ONLY = ("/library/save_pair/",)
+# Making a lesson (exact addresses)
+MAKE_LESSON = ("/", "/part/", "/english/", "/save/")
 
 
 def _home(user):
@@ -85,6 +89,7 @@ class LoginRequiredByRole:
 
     def __call__(self, request):
         response = self._check(request)
+        add_never_cache_headers(response)  # Back must not show pages after logout
         if not request.path_info.startswith("/admin/"):
             self._add_back(response)
         return response
@@ -97,14 +102,15 @@ class LoginRequiredByRole:
         user = request.user
         if not user.is_authenticated:
             return redirect(f"/login/?next={path}")
-        if not user.is_staff and (path.startswith(TEACHER_ONLY) or not path.startswith(STUDENT)):
+        if not user.is_staff and (path.startswith(TEACHER_ONLY)
+                                  or not (path.startswith(STUDENT) or path in MAKE_LESSON)):
             return redirect("/student/")
 
         response = self.get_response(request)
         return self._add_logout(request, response)
 
     def _add_logout(self, request, response):
-        """Put a Logout button in the top bar of every page."""
+        """Put the user name and a Logout button in the top bar."""
         marker = b'<div class="vv-links">'
         if response.streaming or "text/html" not in response.get("Content-Type", ""):
             return response
@@ -117,8 +123,14 @@ class LoginRequiredByRole:
             'background:#fff;color:#c0392b;font-size:14px;font-weight:800;cursor:pointer">Logout</button>'
             '</form>'
         )
+        # show who is logged in, before the Logout button
+        role = "Teacher" if request.user.is_staff else "Student"
+        button = (
+            '<span style="align-self:center;margin:0 6px;font-size:14px;font-weight:800;color:#0a0e4a">'
+            f'&#128100; {escape(request.user.get_username())} ({role})</span>'
+        ) + button
         if not request.user.is_staff:  # hide teacher links from students
-            button += ('<style>.vv-links a[href="/"],a[href="/history/"],a[href="/evaluation/"],'
+            button += ('<style>a[href="/history/"],a[href="/evaluation/"],'
                        'a[href^="/admin/"]{display:none!important}</style>')
         response.content = response.content.replace(marker, marker + button.encode(), 1)
         if response.has_header("Content-Length"):

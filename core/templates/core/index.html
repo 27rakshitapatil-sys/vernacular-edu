@@ -635,7 +635,11 @@
             const p = document.createElement('p');
             p.id = 'review-link';
             p.className = 'no-print';
+            {% if user.is_staff %}
             p.innerHTML = '✅ Saved. <a href="/review/' + j.id + '/">Review and approve this lesson</a>';
+            {% else %}
+            p.innerHTML = '✅ Saved. <a href="/student/' + j.id + '/">Open it in My lessons</a>';
+            {% endif %}
             resultEl.appendChild(p);
           }
         } catch (e) {}

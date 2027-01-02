@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, render
 
 from .live import ALL
 from .models import TeacherVideo
+from .student import _mine_or_shared
 from .services.translate import translate_many
 
 GROQ_AUDIO = "https://api.groq.com/openai/v1/audio/"
@@ -108,6 +109,7 @@ def page(request):
 
         video.seek(0)  # it was already read once for the speech service
         item = TeacherVideo.objects.create(
+            owner=request.user,
             title=video.name[:200], language=target, spoken=spoken,
             cues_json=json.dumps(cues, ensure_ascii=False), file=video,
         )
@@ -116,9 +118,17 @@ def page(request):
         print(f"[video] {e}")
         return JsonResponse({"error": str(e)[:200]}, status=503)
 
+def _mine(request, pk):
+    """Everyone opens only their own videos. The admin can open all."""
+    videos = TeacherVideo.objects.all()
+    if not request.user.is_superuser:
+        videos = _mine_or_shared(request, TeacherVideo)
+    return get_object_or_404(videos, pk=pk)
+
+
 def saved(request, pk):
     """Open a video translated earlier (from Past lessons)."""
-    item = get_object_or_404(TeacherVideo, pk=pk)
+    item = _mine(request, pk)
     return render(request, "core/video.html", {"languages": ALL, "saved": {
         "title": item.title,
         "language": item.language,
@@ -130,7 +140,7 @@ def saved(request, pk):
 
 
 def saved_file(request, pk):
-    item = get_object_or_404(TeacherVideo, pk=pk)
+    item = _mine(request, pk)
     try:
         return FileResponse(item.file.open("rb"))
     except FileNotFoundError:

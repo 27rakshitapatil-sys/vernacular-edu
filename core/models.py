@@ -12,6 +12,12 @@ class Lesson(models.Model):
         ("flagged", "Flagged"),
     ]
 
+    # Who made it. Students see only their own.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                              on_delete=models.CASCADE)
+    # Students who may also see it
+    shared_with = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True,
+                                         related_name="shared_lessons")
     title = models.CharField(max_length=200)
     language = models.CharField(max_length=10)
     grade = models.CharField(max_length=20)
@@ -84,6 +90,12 @@ def video_storage():
 
 
 class TeacherVideo(models.Model):
+    # Who made it. Students see only their own.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                              on_delete=models.CASCADE)
+    # Students who may also see it
+    shared_with = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True,
+                                         related_name="shared_videos")
     title = models.CharField(max_length=200)
     language = models.CharField(max_length=10)  # student's language
     spoken = models.CharField(max_length=10)    # teacher's language

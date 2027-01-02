@@ -91,7 +91,13 @@
         <span>{{ name }} · Class {{ l.grade }}</span>
       </a>
     {% empty %}
-      <div class="card">No lessons yet. Ask your teacher to approve one.</div>
+      <div class="card">No lessons yet. <a href="/">Make your first lesson</a>.</div>
+    {% endfor %}
+    {% for v, name in videos %}
+      <a class="card" href="/video/{{ v.id }}/">
+        <h2>🎬 {{ v.title }}</h2>
+        <span>{{ name }} · Video</span>
+      </a>
     {% endfor %}
   </main>
 </body>

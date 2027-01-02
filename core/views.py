@@ -37,6 +37,7 @@ def index(request):
                 "speech_lang": LANGUAGES[lang][1],
             }
             Lesson.objects.create(
+                owner=request.user,
                 title=text.strip()[:60],
                 language=lang,
                 grade=str(grade),
@@ -53,9 +54,16 @@ def index(request):
     return render(request, "core/index.html", context)
 
 
+def _own(request, model):
+    """Each teacher sees only their own work. The admin (superuser) sees all."""
+    if request.user.is_superuser:
+        return model.objects.all()
+    return model.objects.filter(owner=request.user)
+
+
 def history(request):
-    lessons = Lesson.objects.all()[:50]
-    videos = TeacherVideo.objects.all()[:50]
+    lessons = _own(request, Lesson)[:50]
+    videos = _own(request, TeacherVideo)[:50]
     return render(request, "core/history.html", {"lessons": lessons, "videos": videos})
 
 
@@ -108,6 +116,7 @@ def save(request):
     questions_txt = request.POST.get("questions", "")
     story_txt = request.POST.get("story", "")
     lesson = Lesson.objects.create(
+        owner=request.user,
         title=text.strip()[:60],
         language=request.POST.get("language", ""),
         grade=request.POST.get("grade", "2"),
@@ -146,7 +155,7 @@ def remember_fixes(lesson, simplified, questions, story):
 
 def review(request, pk):
     """Teacher reviews one lesson: approve, edit, or flag."""
-    lesson = get_object_or_404(Lesson, pk=pk)
+    lesson = get_object_or_404(_own(request, Lesson), pk=pk)
 
     if request.method == "POST":
         action = request.POST.get("action", "save")

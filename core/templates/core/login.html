@@ -73,5 +73,13 @@
       <p class="new-teacher">New teacher? <a href="/signup/?role=teacher">Create account</a></p>
     {% endif %}
   </div>
+  <script>
+    // Keep the boxes empty: browsers do not auto-fill read-only fields
+    document.querySelectorAll('input[type=text], input[type=password]').forEach(function (box) {
+      box.autocomplete = box.type === 'password' ? 'new-password' : 'off';
+      box.readOnly = true;
+      box.addEventListener('focus', function () { box.readOnly = false; });
+    });
+  </script>
 </body>
 </html>
