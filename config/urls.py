@@ -11,6 +11,7 @@ from core import worksheet
 from core import search
 from core import video
 from core import accounts
+from core import quiz
 
 urlpatterns = [
     path('search/', search.page),
@@ -44,4 +45,5 @@ urlpatterns = [
     path('login/', accounts.login_page),
     path('signup/', accounts.signup_page),
     path('logout/', accounts.logout_page),
+    path("student/<int:pk>/quiz/", quiz.quiz),
     ]

@@ -68,7 +68,92 @@
       <p class="text" id="story">{{ lesson.story }}</p>
       <button onclick="speak('story')">🔊 Listen</button>
     </div>
+    <div class="card" id="quiz-card">
+      <h2>📝 Quiz</h2>
+      <button type="button" id="quiz-start">Start quiz</button>
+      <p id="quiz-status"></p>
+      <div id="quiz"></div>
+    </div>
   </main>
+  <div id="popup" hidden role="dialog" aria-modal="true" aria-labelledby="popup-title">
+    <div class="popup-box">
+      <div style="font-size:56px">🎉</div>
+      <h2 id="popup-title">Successfully completed!</h2>
+      <p id="popup-score"></p>
+      <button type="button" id="popup-close">See answers</button>
+      <button type="button" id="popup-again">Try again</button>
+    </div>
+  </div>
+  <style>
+    .quiz-q { margin:18px 0 8px; font-weight:800; }
+    #quiz .option { display:block; width:100%; text-align:left; margin:6px 0; padding:10px 16px; font-size:17px; background:#fff; color:#23304d; border:2px solid #c9cdee; cursor:pointer; }
+    #quiz .option.right { background:#d9f4e5; border-color:#13875a; }
+    #quiz .option.wrong { background:#fdecea; border-color:#c0392b; }
+    #popup { position:fixed; inset:0; z-index:50; background:rgba(10,14,74,.6); display:flex; align-items:center; justify-content:center; padding:16px; }
+    #popup[hidden] { display:none; }
+    .popup-box { background:#fff; border-radius:24px; padding:28px; text-align:center; max-width:360px; width:100%; }
+    .popup-box button { margin:6px; padding:10px 20px; font-size:16px; cursor:pointer; }
+  </style>
+  <script>
+  (function () {
+    const start = document.getElementById("quiz-start");
+    const status = document.getElementById("quiz-status");
+    const box = document.getElementById("quiz");
+    const popup = document.getElementById("popup");
+    let questions = [];
+
+    function show() {
+      box.innerHTML = "";
+      popup.hidden = true;
+      let answered = 0, score = 0;
+      questions.forEach(function (item, n) {
+        const title = document.createElement("p");
+        title.className = "quiz-q";
+        title.textContent = (n + 1) + ". " + item.q;
+        box.append(title);
+        const buttons = item.options.map(function (text, i) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "option";
+          b.textContent = text;
+          b.onclick = function () {
+            buttons.forEach(x => x.disabled = true);
+            buttons[item.answer].classList.add("right");
+            buttons[item.answer].textContent += "  ✔";
+            if (i === item.answer) score++;
+            else { b.classList.add("wrong"); b.textContent += "  ✘"; }
+            answered++;
+            if (answered === questions.length) {
+              document.getElementById("popup-score").textContent =
+                "You got " + score + " out of " + questions.length + " correct.";
+              setTimeout(function () { popup.hidden = false; }, 700);
+            }
+          };
+          box.append(b);
+          return b;
+        });
+      });
+    }
+
+    start.onclick = async function () {
+      start.disabled = true;
+      status.textContent = "Making your quiz...";
+      try {
+        const response = await fetch("/student/{{ lesson.id }}/quiz/");
+        if (!response.ok) throw new Error("busy");
+        questions = (await response.json()).questions;
+        status.textContent = "";
+        start.hidden = true;
+        show();
+      } catch (e) {
+        status.textContent = "Could not make the quiz now. Please try again in a minute.";
+        start.disabled = false;
+      }
+    };
+    document.getElementById("popup-close").onclick = function () { popup.hidden = true; };
+    document.getElementById("popup-again").onclick = show;
+  })();
+  </script>
   <script>
     function speak(id) {
       speechSynthesis.cancel();
