@@ -297,6 +297,11 @@
 
     .page { margin-left:0 !important; }
 
+    @media(max-width:800px) {
+      .vv-bar { padding:12px 16px; }
+      .vv-links { width:100%; }
+    }
+
     @media print {
       .vv-bar { display:none !important; }
     }
@@ -477,7 +482,6 @@
 
             <div class="book-foot">
 
-              <!-- OPEN BOOK: LOCAL PDF OR ORIGINAL URL -->
               <a
                 class="btn-link main"
                 href="/library/book/{{ b.id }}/"
