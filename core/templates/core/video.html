@@ -66,6 +66,7 @@
   #all p { padding:8px 12px; border-bottom:1px solid #eef0f7; }
   @media (max-width:600px) { .steps, #form { grid-template-columns:1fr; } }
 </style>
+<style>[hidden]{display:none !important}</style>
 </head>
 <body>
 <div class="vv-bar no-print"><a class="vv-brand" href="/">🦉 VidyaVaani</a><div class="vv-links"><a href="/">🏠 Home</a><a href="/student/">🎒 My lessons</a><a href="/library/">📚 Textbooks</a><a href="/live/">🎤 Live class</a><a href="/video/" class="on">🎬 Videos</a></div></div>
@@ -123,6 +124,9 @@
   let waiting = null;     // sentence waiting for the clip before it to finish
   let audio = null, speaker = null;
   let recording = null;
+  let loading = false;    // voice still arriving in the background
+  let held = null;        // sentence the video is paused for, until its voice arrives
+  let run = 0;            // changes when another video is opened
 
   function setupAudio() {
     if (!audio) {
@@ -174,6 +178,14 @@
     const i = cues.findIndex(c => video.currentTime >= c.start && video.currentTime < c.end);
     if (i === -1 || i === current || i === waiting) return;
     if (!useVoice()) { show(i); return; }
+    if (loading && !clips[i]) {          // its voice is not here yet: wait a moment
+      held = i;
+      show(i);
+      current = -1;
+      video.pause();
+      statusEl.textContent = "Loading the sound...";
+      return;
+    }
     if (source) { waiting = i; video.pause(); }
     else playClip(i);
   }, 50);
@@ -182,23 +194,30 @@
   video.addEventListener("pause", function () {
     if (audio && waiting === null && !video.ended) audio.suspend();   // the student pressed pause
   });
-  video.addEventListener("seeking", function () { current = -1; stopVoice(); });
+  video.addEventListener("seeking", function () { current = -1; held = null; stopVoice(); });
   video.addEventListener("ended", function () { if (!source) stopRecording(); });
   voice.addEventListener("change", function () { if (!voice.checked) stopVoice(); });
 
-  async function makeClips() {
-    clips = [];
-    setupAudio();
-    for (let i = 0; i < cues.length; i++) {
-      statusEl.textContent = "Making the voice: " + (i + 1) + " of " + cues.length;
-      const body = new FormData();
-      body.append("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
-      body.append("language", form.language.value);
-      body.append("say", cues[i].text);
-      const response = await fetch("/video/", { method: "POST", body: body });
-      if (!response.ok) throw new Error("voice");
-      clips.push(await audio.decodeAudioData(await response.arrayBuffer()));
+  // Get the voice for every sentence, a few at a time, while the video is already on screen
+  async function makeClips(mine) {
+    const list_ = clips;
+    let next = 0;
+    async function worker() {
+      while (next < cues.length && mine === run) {
+        const i = next++;
+        const body = new FormData();
+        body.append("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
+        body.append("language", form.language.value);
+        body.append("say", cues[i].text);
+        const response = await fetch("/video/", { method: "POST", body: body });
+        if (!response.ok) throw new Error("voice");
+        const clip = await audio.decodeAudioData(await response.arrayBuffer());
+        if (mine !== run) return;
+        list_[i] = clip;
+        if (held === i) { held = null; statusEl.textContent = "Ready."; video.play(); }
+      }
     }
+    await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
   }
 
   form.addEventListener("submit", async function (event) {
@@ -234,15 +253,29 @@
       p.onclick = function () { video.currentTime = c.start; video.play(); };
       list.append(p);
     });
-    let note = "Ready. Press play.";
-    if (dubbed) {
-      try { await makeClips(); }
-      catch (e) { dubbed = false; note = "Captions are ready, but the voice could not be made. Check the terminal."; }
-    }
+    const mine = ++run;
+    clips = [];
+    held = null;
+    loading = dubbed;
     video.src = URL.createObjectURL(file);
     video.muted = false;
     document.getElementById("player").hidden = false;
-    statusEl.textContent = note;
+    statusEl.textContent = "Ready. Press play.";
+    save.disabled = dubbed;              // download needs the whole voice first
+    if (!dubbed) return;
+    setupAudio();
+    makeClips(mine).then(function () {
+      if (mine !== run) return;
+      loading = false;
+      save.disabled = false;
+    }).catch(function () {
+      if (mine !== run) return;
+      loading = false;
+      dubbed = false;
+      save.disabled = false;
+      statusEl.textContent = "Captions are ready, but the voice could not be made. Check the terminal.";
+      if (held !== null) { held = null; video.play(); }
+    });
   }
 
   async function openSaved() {
@@ -252,6 +285,10 @@
     form.spoken.value = item.spoken;
     form.language.value = item.language;
     go.disabled = true;
+    // Watching a saved video: hide the upload form, show only the player
+    form.after(statusEl);
+    form.hidden = true;
+    document.querySelector(".steps").hidden = true;
     statusEl.textContent = "Opening " + item.title + "...";
     try {
       const response = await fetch(item.file);

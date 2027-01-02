@@ -1,9 +1,11 @@
 """Teacher video -> captions and voice in the student's language."""
 import asyncio
+import hashlib
 import json
 import os
 
 import requests
+from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 
@@ -62,9 +64,17 @@ async def _speech(text, voice):
 
 
 def _say(text, target):
-    """One translated sentence as an mp3 clip."""
+    """One translated sentence as an mp3 clip. Made once, then reused."""
+    text = text[:1000]
+    name = hashlib.sha256(f"{target}|{text}".encode()).hexdigest() + ".mp3"
+    saved_clip = settings.BASE_DIR / "media" / "voice" / name
+    if saved_clip.exists():
+        return HttpResponse(saved_clip.read_bytes(), content_type="audio/mpeg")
     try:
-        audio = asyncio.run(_speech(text[:1000], VOICES[target]))
+        audio = asyncio.run(_speech(text, VOICES[target]))
+        if audio:
+            saved_clip.parent.mkdir(parents=True, exist_ok=True)
+            saved_clip.write_bytes(audio)
         return HttpResponse(audio, content_type="audio/mpeg")
     except Exception as e:
         print(f"[voice] {e}")
