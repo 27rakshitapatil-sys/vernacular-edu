@@ -96,3 +96,54 @@ class TeacherVideo(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.language})"
+class Textbook(models.Model):
+    BOARD_CHOICES = [
+        ("KA", "Karnataka State Board (KTBS)"),
+        ("CBSE", "CBSE (NCERT)"),
+    ]
+    MEDIUM_CHOICES = [
+        ("en", "English"),
+        ("kn", "Kannada"),
+        ("hi", "Hindi"),
+        ("mr", "Marathi"),
+        ("ta", "Tamil"),
+        ("te", "Telugu"),
+    ]
+    SUBJECT_CHOICES = [
+        ("evs", "EVS / The World Around Us"),
+        ("math", "Mathematics"),
+        ("eng", "English"),
+        ("lang", "Kannada"),
+        ("hin", "Hindi"),
+        ("art", "Arts"),
+        ("pe", "Physical Education"),
+    ]
+
+    board = models.CharField(max_length=10, choices=BOARD_CHOICES)
+    grade = models.PositiveSmallIntegerField(choices=[(i, f"Class {i}") for i in range(1, 6)])
+    subject = models.CharField(max_length=10, choices=SUBJECT_CHOICES)
+    medium = models.CharField(max_length=10, choices=MEDIUM_CHOICES, default="en")
+    title = models.CharField(max_length=200)
+    url = models.URLField(max_length=500, help_text="Official KTBS/NCERT link or direct .pdf URL")
+    notes = models.CharField(max_length=200, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["board", "grade", "subject", "medium", "title"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["board", "grade", "subject", "medium", "title"],
+                name="unique_textbook_entry",
+            )
+        ]
+
+    @property
+    def is_direct_pdf(self):
+        return self.url.lower().split("?")[0].endswith(".pdf")
+
+    @property
+    def ocr_lang(self):
+        return {"en": "eng", "kn": "kan", "hi": "hin", "mr": "mar", "ta": "tam", "te": "tel"}.get(self.medium, "eng")
+
+    def __str__(self):
+        return f"{self.board} Class {self.grade} - {self.title} ({self.get_medium_display()})"

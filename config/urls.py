@@ -37,4 +37,7 @@ urlpatterns = [
     path("student/", student.home),
     path("student/<int:pk>/", student.lesson),
     path("worksheet/<int:pk>/", worksheet.page),
+    path("library/", library.index),
+    path("library/link/translate/", library.translate_link_page),
+    path("library/book/<int:pk>/", library.open_book),
     ]
