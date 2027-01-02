@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if signup %}Sign up{% else %}Login{% endif %} - VidyaVaani</title>
+  <style>
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:16px; color:#23304d;
+           font-family:"Nunito","Segoe UI",sans-serif; background:linear-gradient(180deg,#dff1ff,#fff6dc 55%,#ffeef4); }
+    .box { width:100%; max-width:380px; background:#fff; border-radius:24px; padding:28px; box-shadow:0 12px 30px rgba(22,25,110,.14); }
+    h1 { margin:0 0 4px; text-align:center; color:#0a0e4a; }
+    p { text-align:center; margin:6px 0 16px; }
+    .roles { display:flex; gap:10px; margin-bottom:10px; }
+    .roles label { flex:1; cursor:pointer; }
+    .roles input { position:absolute; opacity:0; }
+    .roles span { display:block; text-align:center; padding:12px; border:2px solid #4b4fc4; border-radius:14px; font-weight:800; }
+    .roles input:checked + span { background:#4b4fc4; color:#fff; }
+    .roles input:focus-visible + span { outline:3px solid #ffc94a; }
+    .field { display:block; margin:10px 0 4px; font-weight:700; }
+    input[type=text], input[type=password] { width:100%; font-size:17px; padding:11px; border:2px solid #d5d8ee; border-radius:12px; }
+    button { width:100%; margin-top:18px; padding:13px; font-size:18px; font-weight:800; color:#fff; background:#16196e; border:0; border-radius:999px; cursor:pointer; }
+    .error { background:#fdecea; color:#a8271b; border-radius:12px; padding:8px 12px; margin:8px 0; }
+    small { display:block; color:#5c6584; margin-top:4px; }
+    a { color:#4b4fc4; font-weight:800; }
+    .new-teacher { display:none; }
+    body:has(input[value="teacher"]:checked) .new-teacher { display:block; }
+    body:has(input[value="teacher"]:checked) .new-student { display:none; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>🦉 VidyaVaani</h1>
+    {% if signup %}
+      <p>Create your {% if teacher %}teacher{% else %}student{% endif %} account</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="role" value="{% if teacher %}teacher{% else %}student{% endif %}">
+        {% for field in form %}
+          <label class="field" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          <input id="{{ field.id_for_label }}" name="{{ field.html_name }}" required
+                 type="{% if forloop.first %}text{% else %}password{% endif %}"
+                 {% if forloop.first %}value="{{ field.value|default_if_none:'' }}"{% endif %}>
+          {% if forloop.counter == 2 %}<small>At least 8 characters, not only numbers.</small>{% endif %}
+          {% for e in field.errors %}<div class="error">{{ e }}</div>{% endfor %}
+        {% endfor %}
+        {% if teacher %}
+          <label class="field" for="c">School code</label>
+          <input id="c" type="password" name="code" autocomplete="off" required>
+          <small>Ask your headmaster for this code.</small>
+          {% if code_error %}<div class="error">{{ code_error }}</div>{% endif %}
+        {% endif %}
+        <button type="submit">Sign up</button>
+      </form>
+      <p>Already have an account? <a href="/login/{% if teacher %}?role=teacher{% endif %}">Login</a></p>
+    {% else %}
+      <p>Who are you?</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="roles">
+          <label><input type="radio" name="role" value="student" {% if role != "teacher" %}checked{% endif %}><span>🎒 Student</span></label>
+          <label><input type="radio" name="role" value="teacher" {% if role == "teacher" %}checked{% endif %}><span>👩‍🏫 Teacher</span></label>
+        </div>
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+        <label class="field" for="u">Username</label>
+        <input id="u" type="text" name="username" autocomplete="username" required>
+        <label class="field" for="p">Password</label>
+        <input id="p" type="password" name="password" autocomplete="current-password" required>
+        <button type="submit">Login</button>
+      </form>
+      <p class="new-student">New student? <a href="/signup/">Create account</a></p>
+      <p class="new-teacher">New teacher? <a href="/signup/?role=teacher">Create account</a></p>
+    {% endif %}
+  </div>
+</body>
+</html>

@@ -213,24 +213,12 @@
   <svg class="wave" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 2C25 12 60 10 100 3V10H0z" fill="#fff"/></svg>
 </section>
 <section class="learn no-print">
-  <h2>Choose your class</h2>
-  <div class="grades"><button type="button" data-grade="1">1</button><button type="button" data-grade="2">2</button><button type="button" data-grade="3">3</button><button type="button" data-grade="4">4</button><button type="button" data-grade="5">5</button></div>
-  <div class="tiles"><a class="tile" href="#lesson-form"><div class="pic" style="background:linear-gradient(160deg,#cdeeff,#8fd3ff)">📖✏️</div><b>Make a lesson</b><span class="tag">Easy text</span><span class="tag">Story</span></a><a class="tile" href="/student/"><div class="pic" style="background:linear-gradient(160deg,#ffd6e7,#ff9cc2)">🐰🎒</div><b>My lessons</b><span class="tag">Read</span><span class="tag">Listen</span></a><a class="tile" href="/library/"><div class="pic" style="background:linear-gradient(160deg,#d8f7c8,#8fdc78)">🐘📚</div><b>Textbooks</b><span class="tag">Class 3 EVS</span></a><a class="tile" href="/live/"><div class="pic" style="background:linear-gradient(160deg,#ffe9a8,#ffc94a)">🦜🎤</div><b>Live class</b><span class="tag">Speak</span><span class="tag">Translate</span></a><a class="tile" href="/video/"><div class="pic" style="background:linear-gradient(160deg,#e0d4ff,#b39dff)">🐼🎬</div><b>Videos</b><span class="tag">Watch</span><span class="tag">My language</span></a><a class="tile" href="/history/"><div class="pic" style="background:linear-gradient(160deg,#c9f5ee,#6fdccb)">🐢⭐</div><b>Past lessons</b><span class="tag">Saved</span></a></div>
+  <div class="tiles"><a class="tile" href="#lesson-form"><div class="pic" style="background:linear-gradient(160deg,#cdeeff,#8fd3ff)">📖✏️</div><b>Make a lesson</b><span class="tag">Easy text</span><span class="tag">Story</span></a><a class="tile" href="/student/"><div class="pic" style="background:linear-gradient(160deg,#ffd6e7,#ff9cc2)">🐰🎒</div><b>My lessons</b><span class="tag">Read</span><span class="tag">Listen</span></a><a class="tile" href="/library/"><div class="pic" style="background:linear-gradient(160deg,#d8f7c8,#8fdc78)">🐘📚</div><b>Textbooks</b><span class="tag">Read</span><span class="tag">Translate</span></a><a class="tile" href="/live/"><div class="pic" style="background:linear-gradient(160deg,#ffe9a8,#ffc94a)">🦜🎤</div><b>Live class</b><span class="tag">Speak</span><span class="tag">Translate</span></a><a class="tile" href="/video/"><div class="pic" style="background:linear-gradient(160deg,#e0d4ff,#b39dff)">🐼🎬</div><b>Videos</b><span class="tag">Watch</span><span class="tag">My language</span></a><a class="tile" href="/history/"><div class="pic" style="background:linear-gradient(160deg,#c9f5ee,#6fdccb)">🐢⭐</div><b>Past lessons</b><span class="tag">Saved</span></a></div>
 </section>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  const box = document.querySelector('input[name="grade"]');
-  const buttons = document.querySelectorAll('.grades button');
-  function mark() { buttons.forEach(b => b.classList.toggle('on', b.dataset.grade === box.value)); }
-  buttons.forEach(b => b.addEventListener('click', () => { box.value = b.dataset.grade; mark(); }));
-  box.addEventListener('input', mark);
-  mark();
-});
-</script>
 
   <main>
     <section class="card no-print">
-      <h2>Search the textbook (Class 3 EVS)</h2>
+      <h2>Search the textbook</h2>
       <form id="search-form" class="row">
         <input type="text" id="topic" placeholder="e.g. lesson 2, or uses of water" aria-label="Topic" required
                style="flex:1;min-width:200px;font:inherit;padding:10px 14px;border:2px solid #dcd8ff;border-radius:12px">

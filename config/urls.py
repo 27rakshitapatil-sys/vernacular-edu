@@ -10,6 +10,7 @@ from core import student
 from core import worksheet
 from core import search
 from core import video
+from core import accounts
 
 urlpatterns = [
     path('search/', search.page),
@@ -40,4 +41,7 @@ urlpatterns = [
     path("library/", library.index),
     path("library/link/translate/", library.translate_link_page),
     path("library/book/<int:pk>/", library.open_book),
+    path('login/', accounts.login_page),
+    path('signup/', accounts.signup_page),
+    path('logout/', accounts.logout_page),
     ]
