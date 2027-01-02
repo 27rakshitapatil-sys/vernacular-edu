@@ -6,9 +6,9 @@
   <title>Live classroom - VidyaVaani</title>
   <style>
   * { box-sizing:border-box; }
-  body { max-width:760px; margin:0 auto; padding:20px 16px; text-align:center; background:#f5f7ff; color:#23304d; font-family:"Nunito","Segoe UI",sans-serif; }
-  a { display:inline-block; background:#fff; color:#5b4bdb; font-weight:700; text-decoration:none; padding:8px 18px; border-radius:999px; box-shadow:0 4px 12px rgba(70,60,160,.12); }
-  h1 { margin:16px 0; padding:32px 16px; border-radius:24px; color:#fff; font-size:32px; background:linear-gradient(120deg,#5b4bdb,#8b5cf6 55%,#ec6aa0); }
+  body { max-width:760px; margin:0 auto; padding:20px 16px; text-align:center; background:#ffffff; color:#23304d; font-family:"Nunito","Segoe UI",sans-serif; }
+  a { display:inline-block; background:#fff; color:#4b4fc4; font-weight:700; text-decoration:none; padding:8px 18px; border-radius:999px; box-shadow:0 4px 12px rgba(70,60,160,.12); }
+  h1 { margin:16px 0; padding:32px 16px; border-radius:24px; color:#fff; font-size:32px; background:linear-gradient(120deg,#4b4fc4,#4b4fc4 55%,#4b4fc4); }
   p:has(select) { display:inline-block; margin:6px; padding:14px 18px; background:#fff; border-radius:18px; font-weight:700; box-shadow:0 8px 24px rgba(70,60,160,.08); }
   select { font-size:17px; margin-left:8px; padding:8px 12px; border:2px solid #dcd8ff; border-radius:12px; }
   #talk { display:block; margin:22px auto; width:150px; height:150px; border:0; border-radius:50%; cursor:pointer; color:#fff; font-size:22px; font-weight:800; background:linear-gradient(135deg,#ff8a3d,#ff5c8a); box-shadow:0 0 0 12px rgba(255,92,138,.18); }
@@ -19,8 +19,35 @@
   #time { display:inline-block; background:#dcf5e6; color:#12663f; font-weight:800; padding:6px 18px; border-radius:999px; }
   #heard:empty, #out:empty, #time:empty { display:none; }
 </style>
+<style id="vv-common">
+  body { margin:0 !important; max-width:none !important; padding:0 !important; background:#fff !important; font-family:"Nunito","Segoe UI",system-ui,"Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif !important; }
+  .vv-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 24px; background:#fff; border-bottom:1px solid #e5e7f2; text-align:left; }
+  .vv-bar a { margin:0; padding:5px 14px; border:2px solid #4b4fc4; border-radius:999px; background:#fff; color:#0a0e4a; font-size:14px; font-weight:800; text-decoration:none; box-shadow:none; }
+  .vv-bar a.on { background:#4b4fc4; color:#fff; }
+  .vv-bar a.vv-brand { border:0; background:none; color:#0a0e4a; font-size:22px; padding:0; }
+  .vv-links { display:flex; flex-wrap:wrap; gap:6px; }
+  .page { margin-left:0 !important; }
+  @media print { .vv-bar { display:none !important; } }
+</style>
+<style id="vv-banner">
+  .head, body > header, body > h1, main > header { position:relative; background:#0a0e4a !important; color:#fff !important; border:0 !important; border-radius:0 !important; margin:0 !important; width:auto !important; max-width:none !important; padding:38px 24px 66px !important; text-align:center; }
+  .head::after, body > header::after, body > h1::after, main > header::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:40px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 2C25 12 60 10 100 3V10H0z' fill='white'/%3E%3C/svg%3E") no-repeat; background-size:100% 100%; }
+  .head-text { margin:0 auto; }
+  .head h1, body > header h1, main > header h1 { color:#fff; font-size:34px; margin:0; }
+  .head .art, .chips { display:none !important; }
+  main > header { border-radius:18px !important; }
+  .card { border:1px solid #e1e3f0 !important; border-radius:20px !important; box-shadow:0 8px 22px rgba(22,25,110,.07); }
+  button { border-radius:999px !important; }
+</style>
+<style>
+  body > p, body > #talk { margin-left:auto !important; margin-right:auto !important; }
+  body > p:first-of-type:not(:has(select)) { display:none; }
+  #heard, #out { max-width:720px; margin:14px auto !important; }
+  h1 { margin-bottom:18px !important; }
+</style>
 </head>
 <body>
+<div class="vv-bar no-print"><a class="vv-brand" href="/">🦉 VidyaVaani</a><div class="vv-links"><a href="/">🏠 Home</a><a href="/student/">🎒 My lessons</a><a href="/library/">📚 Textbooks</a><a href="/live/" class="on">🎤 Live class</a><a href="/video/">🎬 Videos</a></div></div>
   <p><a href="/">Back to dashboard</a></p>
   <h1>Live classroom</h1>
   {% csrf_token %}

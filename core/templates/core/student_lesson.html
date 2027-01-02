@@ -5,15 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ lesson.title }} - VidyaVaani</title>
   <style>
-    body { margin:0; background:#f5f7ff; color:#23304d; font-family:"Segoe UI",sans-serif; line-height:1.7; }
-    header { background:#5b4bdb; color:#fff; padding:16px; text-align:center; }
+    body { margin:0; background:#ffffff; color:#23304d; font-family:"Segoe UI",sans-serif; line-height:1.7; }
+    header { background:#4b4fc4; color:#fff; padding:16px; text-align:center; }
     main { max-width:720px; margin:0 auto; padding:16px; }
     .card { background:#fff; border-radius:20px; padding:18px; margin-bottom:16px; }
     .text, li { font-size:21px; white-space:pre-line; }
-    button, a { font-size:17px; border:0; border-radius:999px; padding:8px 18px; background:#5b4bdb; color:#fff; text-decoration:none; cursor:pointer; }
+    button, a { font-size:17px; border:0; border-radius:999px; padding:8px 18px; background:#4b4fc4; color:#fff; text-decoration:none; cursor:pointer; }
   </style>
+<style id="vv-common">
+  body { margin:0 !important; max-width:none !important; padding:0 !important; background:#fff !important; font-family:"Nunito","Segoe UI",system-ui,"Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif !important; }
+  .vv-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 24px; background:#fff; border-bottom:1px solid #e5e7f2; text-align:left; }
+  .vv-bar a { margin:0; padding:5px 14px; border:2px solid #4b4fc4; border-radius:999px; background:#fff; color:#0a0e4a; font-size:14px; font-weight:800; text-decoration:none; box-shadow:none; }
+  .vv-bar a.on { background:#4b4fc4; color:#fff; }
+  .vv-bar a.vv-brand { border:0; background:none; color:#0a0e4a; font-size:22px; padding:0; }
+  .vv-links { display:flex; flex-wrap:wrap; gap:6px; }
+  .page { margin-left:0 !important; }
+  @media print { .vv-bar { display:none !important; } }
+</style>
+<style id="vv-banner">
+  .head, body > header, body > h1, main > header { position:relative; background:#0a0e4a !important; color:#fff !important; border:0 !important; border-radius:0 !important; margin:0 !important; width:auto !important; max-width:none !important; padding:38px 24px 66px !important; text-align:center; }
+  .head::after, body > header::after, body > h1::after, main > header::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:40px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 2C25 12 60 10 100 3V10H0z' fill='white'/%3E%3C/svg%3E") no-repeat; background-size:100% 100%; }
+  .head-text { margin:0 auto; }
+  .head h1, body > header h1, main > header h1 { color:#fff; font-size:34px; margin:0; }
+  .head .art, .chips { display:none !important; }
+  main > header { border-radius:18px !important; }
+  .card { border:1px solid #e1e3f0 !important; border-radius:20px !important; box-shadow:0 8px 22px rgba(22,25,110,.07); }
+  button { border-radius:999px !important; }
+</style>
+<style>
+  .card:nth-of-type(1) { border-top:8px solid #4b4fc4 !important; }
+  .card:nth-of-type(2) { border-top:8px solid #f2761b !important; }
+  .card:nth-of-type(3) { border-top:8px solid #13875a !important; }
+</style>
 </head>
 <body>
+<div class="vv-bar no-print"><a class="vv-brand" href="/">🦉 VidyaVaani</a><div class="vv-links"><a href="/">🏠 Home</a><a href="/student/" class="on">🎒 My lessons</a><a href="/library/">📚 Textbooks</a><a href="/live/">🎤 Live class</a><a href="/video/">🎬 Videos</a></div></div>
   <header><h1>{{ language_name }} · Class {{ lesson.grade }}</h1></header>
   <main>
     <p>

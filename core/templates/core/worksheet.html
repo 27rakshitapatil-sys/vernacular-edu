@@ -14,8 +14,19 @@
     h2 { font-size:20px; }
     @media print { button { display:none; } }
   </style>
+<style id="vv-common">
+  body { margin:0 !important; max-width:none !important; padding:0 !important; background:#fff !important; font-family:"Nunito","Segoe UI",system-ui,"Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif !important; }
+  .vv-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 24px; background:#fff; border-bottom:1px solid #e5e7f2; text-align:left; }
+  .vv-bar a { margin:0; padding:5px 14px; border:2px solid #4b4fc4; border-radius:999px; background:#fff; color:#0a0e4a; font-size:14px; font-weight:800; text-decoration:none; box-shadow:none; }
+  .vv-bar a.on { background:#4b4fc4; color:#fff; }
+  .vv-bar a.vv-brand { border:0; background:none; color:#0a0e4a; font-size:22px; padding:0; }
+  .vv-links { display:flex; flex-wrap:wrap; gap:6px; }
+  .page { margin-left:0 !important; }
+  @media print { .vv-bar { display:none !important; } }
+</style>
 </head>
 <body>
+<div class="vv-bar no-print"><a class="vv-brand" href="/">🦉 VidyaVaani</a><div class="vv-links"><a href="/">🏠 Home</a><a href="/student/">🎒 My lessons</a><a href="/library/">📚 Textbooks</a><a href="/live/">🎤 Live class</a><a href="/video/">🎬 Videos</a></div></div>
   <button onclick="window.print()">🖨 Print</button>
   <p>Name: ____________________ &nbsp; Class: {{ lesson.grade }} &nbsp; Date: __________</p>
 
